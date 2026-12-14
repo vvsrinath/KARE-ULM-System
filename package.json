@@ -1,0 +1,34 @@
+{
+  "name": "unilab-access",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    ".",
+    "apps/api",
+    "packages/contracts"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "dev:web": "vite",
+    "dev:api": "npm run dev --workspace apps/api",
+    "build": "npm run build:web && npm run build:api",
+    "build:web": "tsc -b && vite build",
+    "build:api": "npm run build --workspace apps/api",
+    "preview": "vite preview",
+    "test": "npm run test --workspace apps/api",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "latest",
+    "vite": "latest",
+    "typescript": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "lucide-react": "latest"
+  },
+  "devDependencies": {
+    "@types/react": "latest",
+    "@types/react-dom": "latest"
+  }
+}

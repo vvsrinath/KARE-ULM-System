@@ -1,0 +1,8 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^cd '/home/srinath/Downloads/Projects/Kalasalingam University Projects /University lab managrenment system/version 0\\.01/unilab-access-pwa' && node --version && npm --version && npm run build$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

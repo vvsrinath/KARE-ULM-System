@@ -1,0 +1,51 @@
+# UniLab Access — Kalasalingam University
+
+A lightweight local-first laboratory computer access and attendance prototype.
+
+## Current phase
+
+Phase 0 includes:
+
+- Kalasalingam University-branded React + Vite PWA prototype
+- Admin, faculty preview, student preview, and computer demo screens
+- Minimal Express API health endpoint
+- Shared TypeScript contracts
+- Static-only PWA shell caching
+- Architecture and security documentation
+
+This is a frontend and foundation prototype. It does not authenticate users, write to MongoDB, enforce Windows restrictions, or send management commands.
+
+## Run
+
+```bash
+npm install
+npm run dev
+npm run dev:api
+```
+
+Open the Vite URL and API health endpoint:
+
+```text
+http://localhost:5173
+http://127.0.0.1:3001/api/health
+```
+
+## Build and test
+
+```bash
+npm run build
+npm run test
+npm run typecheck
+```
+
+## Security boundary
+
+The browser is not an operating-system security boundary. React and full-screen Chrome cannot prevent browser exit, restrict installed applications, or guarantee Windows session locking. Those controls require university-approved Windows account and management configuration.
+
+## Branding
+
+`public/university-logo.svg` is the working university identity asset for this build. If the supplied banner image must be used exactly, place the approved source image in `public/` and update the manifest and brand markup.
+
+## Next phase
+
+Phase 1 should add MongoDB connection and initial Mongoose models. Authentication and Windows management remain separate later phases.
