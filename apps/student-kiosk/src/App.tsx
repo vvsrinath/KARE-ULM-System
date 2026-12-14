@@ -5,7 +5,7 @@ export function App() {
   const [mode, setMode] = useState<'enroll' | 'session'>('enroll')
   const [labId, setLabId] = useState('lab-01')
   const [hostname, setHostname] = useState('PC-01')
-  const [deviceId, setDeviceId] = useState(() => crypto.randomUUID())
+  const [deviceId, setDeviceId] = useState<string>(() => crypto.randomUUID())
   const [enrollmentToken, setEnrollmentToken] = useState('')
   const [msg, setMsg] = useState('')
   const [now, setNow] = useState(Date.now())
