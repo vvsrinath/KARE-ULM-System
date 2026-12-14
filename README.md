@@ -46,6 +46,11 @@ The browser is not an operating-system security boundary. React and full-screen 
 
 `public/university-logo.svg` is the working university identity asset for this build. If the supplied banner image must be used exactly, place the approved source image in `public/` and update the manifest and brand markup.
 
-## Next phase
+## Deployment model (no Docker)
 
-Phase 1 should add MongoDB connection and initial Mongoose models. Authentication and Windows management remain separate later phases.
+Docker is not used (heavy). Recommended:
+- **Lab Server PC:** install Node.js LTS + MongoDB Community once, run KARE ULM API as a Windows service/task.
+- **Faculty/Admin PC:** install one **KARE ULM Lab Console** desktop installer (Tauri bundle).
+- **Student PCs:** install one **KARE ULM Student Kiosk** desktop installer (Tauri bundle), one-time enrollment.
+
+See `deployment/windows/README.md`.
