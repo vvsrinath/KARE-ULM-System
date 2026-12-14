@@ -21,28 +21,37 @@ jobs:
           - name: lab-console
             path: apps/lab-console
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install frontend dependencies
         working-directory: ${{ matrix.app.path }}
-        run: npm install
+        run: npm install --include=dev
+
+      - name: Build frontend
+        working-directory: ${{ matrix.app.path }}
+        run: npm run build
 
       - name: Build Tauri app
         working-directory: ${{ matrix.app.path }}
-        run: npm run tauri -- build
+        run: npx --yes @tauri-apps/cli@2 build
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.app.name }}-windows
+          if-no-files-found: error
           path: |
-            ${{ matrix.app.path }}/src-tauri/target/release/bundle/**
+            ${{ matrix.app.path }}/src-tauri/target/release/bundle/nsis/**
+            ${{ matrix.app.path }}/src-tauri/target/release/bundle/msi/**
