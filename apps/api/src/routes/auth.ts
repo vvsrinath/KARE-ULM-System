@@ -4,6 +4,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { env } from '../config/env.js'
 import { requireAuth } from '../middleware/auth.js'
+import { rateLimit } from '../middleware/rate-limit.js'
 import { User } from '../models/user.js'
 
 const loginSchema = z.object({
@@ -13,7 +14,7 @@ const loginSchema = z.object({
 
 export const authRouter = Router()
 
-authRouter.post('/login', async (request, response, next) => {
+authRouter.post('/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 20, keyPrefix: 'login' }), async (request, response, next) => {
   try {
     const parsed = loginSchema.safeParse(request.body)
     if (!parsed.success) {

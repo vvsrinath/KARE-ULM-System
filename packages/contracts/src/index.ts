@@ -190,3 +190,27 @@ export interface WindowsPolicyConfig {
   lastAppliedAt?: string
   lastError?: string
 }
+
+export type EventType =
+  | 'STUDENT_REGISTERED'
+  | 'STUDENT_LOGIN_RECORDED'
+  | 'COMPUTER_REGISTERED'
+  | 'COMPUTER_STATUS_CHANGED'
+  | 'COMPUTER_HEARTBEAT'
+  | 'ATTENDANCE_RECORDED'
+  | 'PRACTICAL_SESSION_UPDATED'
+  | 'PERMANENT_ASSIGNMENT_CHANGED'
+  | 'TEMPORARY_ASSIGNMENT_CHANGED'
+  | 'MAINTENANCE_UPDATED'
+  | 'WINDOWS_POLICY_STATUS_UPDATED'
+  | 'LAB_SYNC_EVENT'
+
+export interface EventEnvelope<TPayload = Record<string, unknown>> {
+  schemaVersion: 1
+  eventId: string
+  eventType: EventType
+  sourceLabId: string
+  sourceDeviceId?: string
+  timestamp: string
+  payload: TPayload
+}

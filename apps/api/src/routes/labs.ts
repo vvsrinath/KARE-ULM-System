@@ -11,7 +11,15 @@ import { Lab } from '../models/lab.js'
 const labCreateSchema = z.object({
   labId: z.string().trim().min(2).max(50),
   name: z.string().trim().min(2).max(100),
-  code: z.string().trim().min(2).max(20)
+  code: z.string().trim().min(2).max(20),
+  department: z.string().trim().min(2).max(100).optional(),
+  building: z.string().trim().min(1).max(100).optional(),
+  room: z.string().trim().min(1).max(100).optional(),
+  description: z.string().trim().max(500).optional(),
+  serverIdentity: z.string().trim().max(100).optional(),
+  serverHostname: z.string().trim().max(255).optional(),
+  serverAddress: z.string().trim().max(255).optional(),
+  status: z.enum(['ACTIVE', 'INACTIVE', 'MAINTENANCE']).optional()
 })
 
 const computerCreateSchema = z.object({
@@ -46,8 +54,14 @@ labsRouter.post('/', requireAuth, requireRole('SUPER_ADMIN'), async (request, re
     const exists = await Lab.findOne({ $or: [{ labId: parsed.data.labId }, { code: parsed.data.code.toUpperCase() }] })
     if (exists) return response.status(409).json({ error: { code: 'LAB_EXISTS', message: 'A laboratory with this ID or code already exists.' } })
 
-    const lab = await Lab.create({ ...parsed.data, code: parsed.data.code.toUpperCase() })
-    await AuditEvent.create({ eventId: randomUUID(), labId: lab.labId, actorId: request.auth!.sub, actorRole: request.auth!.role, action: 'LAB_CREATED', resourceType: 'LAB', resourceId: lab.labId, occurredAt: new Date(), metadata: { code: lab.code } })
+    const lab = await Lab.create({
+      ...parsed.data,
+      code: parsed.data.code.toUpperCase(),
+      status: parsed.data.status ?? 'ACTIVE',
+      active: (parsed.data.status ?? 'ACTIVE') !== 'INACTIVE',
+      createdBy: request.auth!.sub
+    })
+    await AuditEvent.create({ eventId: randomUUID(), labId: lab.labId, actorId: request.auth!.sub, actorRole: request.auth!.role, action: 'LAB_CREATED', resourceType: 'LAB', resourceId: lab.labId, occurredAt: new Date(), metadata: { code: lab.code, status: lab.status } })
     response.status(201).json({ lab })
   } catch (error) { next(error) }
 })
@@ -95,6 +109,42 @@ labsRouter.patch('/:labId/computers/:computerId/status', requireAuth, requireLab
 
     await AuditEvent.create({ eventId: randomUUID(), labId: request.params.labId, actorId: request.auth!.sub, actorRole: request.auth!.role, action: 'COMPUTER_STATUS_CHANGED', resourceType: 'COMPUTER', resourceId: computer.computerId, reason: parsed.data.reason, occurredAt: new Date(), metadata: { previousStatus, status: target } })
     response.json({ computer })
+  } catch (error) { next(error) }
+})
+
+labsRouter.get('/:labId', requireAuth, requireLabAccess, async (request, response, next) => {
+  try {
+    const lab = await Lab.findOne({ labId: request.params.labId }).lean()
+    if (!lab) return response.status(404).json({ error: { code: 'LAB_NOT_FOUND', message: 'Laboratory was not found.' } })
+    response.json({ lab })
+  } catch (error) { next(error) }
+})
+
+labsRouter.patch('/:labId', requireAuth, requireRole('SUPER_ADMIN'), async (request, response, next) => {
+  try {
+    const patchSchema = z.object({
+      name: z.string().trim().min(2).max(100).optional(),
+      department: z.string().trim().min(2).max(100).optional(),
+      building: z.string().trim().min(1).max(100).optional(),
+      room: z.string().trim().min(1).max(100).optional(),
+      description: z.string().trim().max(500).optional(),
+      serverIdentity: z.string().trim().max(100).optional(),
+      serverHostname: z.string().trim().max(255).optional(),
+      serverAddress: z.string().trim().max(255).optional(),
+      status: z.enum(['ACTIVE', 'INACTIVE', 'MAINTENANCE']).optional()
+    })
+    const parsed = patchSchema.safeParse(request.body)
+    if (!parsed.success) return response.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Lab update is invalid.' } })
+
+    const lab = await Lab.findOne({ labId: request.params.labId })
+    if (!lab) return response.status(404).json({ error: { code: 'LAB_NOT_FOUND', message: 'Laboratory was not found.' } })
+
+    Object.assign(lab, parsed.data)
+    if (parsed.data.status) lab.active = parsed.data.status !== 'INACTIVE'
+    await lab.save()
+
+    await AuditEvent.create({ eventId: randomUUID(), labId: lab.labId, actorId: request.auth!.sub, actorRole: request.auth!.role, action: 'LAB_UPDATED', resourceType: 'LAB', resourceId: lab.labId, occurredAt: new Date(), metadata: parsed.data as Record<string, unknown> })
+    response.json({ lab })
   } catch (error) { next(error) }
 })
 

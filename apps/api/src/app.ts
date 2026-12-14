@@ -10,6 +10,12 @@ import { authRouter } from './routes/auth.js'
 import { labsRouter } from './routes/labs.js'
 import { sessionsRouter } from './routes/sessions.js'
 import { facultyRouter } from './routes/faculty.js'
+import { eventsRouter } from './routes/events.js'
+import { deviceCommandsRouter } from './routes/device-commands.js'
+import { deviceEnrollmentRouter } from './routes/device-enrollment.js'
+import { reportsRouter } from './routes/reports.js'
+import { deviceConfigRouter } from './routes/device-config.js'
+import { allocationsRouter } from './routes/allocations.js'
 
 export function createApp() {
   const app = express()
@@ -38,6 +44,12 @@ export function createApp() {
   app.use('/api/labs', labsRouter)
   app.use('/api/labs', sessionsRouter)
   app.use('/api/faculty', facultyRouter)
+  app.use('/api/events', eventsRouter)
+  app.use('/api/labs', deviceCommandsRouter)
+  app.use('/api/labs', reportsRouter)
+  app.use('/api/labs', deviceConfigRouter)
+  app.use('/api', allocationsRouter)
+  app.use('/api/device-enrollment', deviceEnrollmentRouter)
 
   app.use((request, response) => {
     response.status(404).json({

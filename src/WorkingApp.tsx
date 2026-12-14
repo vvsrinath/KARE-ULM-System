@@ -68,7 +68,7 @@ function StudentView({ signedIn, onSignIn, onSignOut, onAdministration }: { sign
       <section className="student-login-layout">
         <div className="student-login-copy">
           <p className="student-kicker">UNIVERSITY COMPUTER LABORATORY</p>
-          <h1>Welcome to<br /><span>UniLab Access</span></h1>
+          <h1>Welcome to<br /><span>KARE ULM System</span></h1>
           <p>Sign in to view your assigned computer and laboratory session.</p>
           <div className="student-lab-status"><i /> Central Lab 01 is accepting sessions</div>
         </div>
@@ -81,7 +81,7 @@ function StudentView({ signedIn, onSignIn, onSignOut, onAdministration }: { sign
           <p className="student-security-note"><ShieldCheck size={14} /> Demo sign-in · no credentials are sent</p>
         </form>
       </section>
-      <footer className="student-footer"><span>UniLab Access</span><span>Kalasalingam University</span></footer>
+      <footer className="student-footer"><span>KARE ULM System</span><span>Kalasalingam University</span></footer>
     </main>
   )
 
@@ -180,7 +180,7 @@ function ManagementView({ role, setRole, page, setPage, onStudent }: { role: Rol
           exportCsv={exportCsv}
           onAdd={() => setModal(page === 'Students' ? 'student' : page === 'Faculty' ? 'faculty' : page === 'Labs' ? 'lab' : page === 'Computers' ? 'computer' : page === 'Schedule' ? 'schedule' : null)}
         />}
-        <footer className="footer"><span>UniLab Access · Kalasalingam University</span><span><ShieldCheck size={14} />Local-first preview</span></footer>
+        <footer className="footer"><span>KARE ULM System · Kalasalingam University</span><span><ShieldCheck size={14} />Local-first preview</span></footer>
       </div>
     </main>
 

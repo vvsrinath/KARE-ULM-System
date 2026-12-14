@@ -1,6 +1,6 @@
-# UniLab Access — Kalasalingam University
+# KARE ULM System — Kalasalingam University
 
-A lightweight local-first laboratory computer access and attendance prototype.
+KARE University Lab Management System (KARE ULM System): a lightweight, local-first laboratory computer management, attendance, allocation, and controlled-access platform.
 
 ## Current phase
 
