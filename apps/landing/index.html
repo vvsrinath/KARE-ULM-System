@@ -3,32 +3,63 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KARE ULM System — Download</title>
+  <title>KARE ULM System — Secure Download</title>
   <style>
     body{font-family:Inter,system-ui,sans-serif;margin:0;background:#f5f8ff;color:#12203a}
-    .wrap{max-width:900px;margin:0 auto;padding:48px 24px}
+    .wrap{max-width:980px;margin:0 auto;padding:48px 24px}
     .card{background:#fff;border:1px solid #dbe5f5;border-radius:16px;padding:28px;box-shadow:0 8px 24px rgba(16,35,63,.06)}
     .badge{display:inline-block;background:#e8f0ff;color:#123d8a;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700}
     h1{margin:16px 0 8px;font-size:40px} p{line-height:1.6}
-    .btn{display:inline-block;background:#123d8a;color:#fff;text-decoration:none;padding:14px 18px;border-radius:10px;font-weight:700}
+    .btn{display:inline-block;background:#123d8a;color:#fff;text-decoration:none;padding:14px 18px;border-radius:10px;font-weight:700;border:none;cursor:pointer}
+    .btn.secondary{background:#eef4ff;color:#123d8a;border:1px solid #c9d8f2}
     .muted{color:#5a6a82;font-size:14px}
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+    input{width:100%;padding:12px;border:1px solid #cfdced;border-radius:10px;font:inherit;margin-top:8px}
+    label{display:block;margin-top:12px;font-size:14px;color:#334a68}
+    .hidden{display:none}
+    .error{color:#b42318;margin-top:10px}
     @media(max-width:700px){.grid{grid-template-columns:1fr} h1{font-size:32px}}
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="card">
+    <div class="card" id="gate">
       <span class="badge">Kalasalingam University</span>
       <h1>KARE ULM System</h1>
-      <p>KARE University Lab Management System for laboratory computers, attendance, session control, and secure student PC access.</p>
-      <p><a class="btn" href="./downloads/KARE-ULM-Student-PC.msi">Download Student PC Software</a></p>
-      <p class="muted">Student PC software only. Faculty/Admin access is provided through authorized university dashboard links on the local network.</p>
+      <p>Authorized Faculty/Admin access only. Enter password to view software downloads.</p>
+      <label>Access password<input id="pw" type="password" placeholder="Enter password" /></label>
+      <p style="margin-top:16px"><button class="btn" onclick="unlock()">Continue</button></p>
+      <p id="err" class="error hidden">Incorrect password.</p>
+      <p class="muted">Note: this static-page password is a basic access gate for convenience. Real security is enforced by backend login, device enrollment approval, RBAC, and Windows policies.</p>
+    </div>
+
+    <div class="card hidden" id="content">
+      <span class="badge">Kalasalingam University</span>
+      <h1>KARE ULM System Downloads</h1>
+      <p>Offline-friendly lab management software. Install the correct app for each device.</p>
       <div class="grid">
-        <div class="card"><h3>Student PC</h3><p class="muted">Managed kiosk app for assigned lab computer, session timer, and auto-end.</p></div>
-        <div class="card"><h3>Faculty/Admin</h3><p class="muted">Secure web dashboard (LAN) for allocations, sessions, attendance, and controls.</p></div>
+        <div class="card">
+          <h3>Student PC Software</h3>
+          <p class="muted">KARE ULM Student Kiosk (Tauri). Full-screen managed student session app. One-time enrollment required.</p>
+          <p><a class="btn" href="./downloads/KARE-ULM-Student-Kiosk.msi">Download Student Kiosk</a></p>
+        </div>
+        <div class="card">
+          <h3>Faculty/Admin PC Software</h3>
+          <p class="muted">KARE ULM Lab Console (Tauri). Faculty/Admin login, PC grid assignment, enrollment approval, reports.</p>
+          <p><a class="btn secondary" href="./downloads/KARE-ULM-Lab-Console.msi">Download Lab Console</a></p>
+        </div>
       </div>
+      <p class="muted" style="margin-top:18px">Install on university-managed devices only. Student PCs require admin approval after enrollment request. Normal lab operation works on local LAN without internet.</p>
     </div>
   </div>
+  <script>
+    // Basic convenience gate only. Do not treat as real security.
+    const ACCESS_PASSWORD = 'KARE-ULM-2026';
+    function unlock() {
+      const ok = document.getElementById('pw').value === ACCESS_PASSWORD;
+      document.getElementById('err').classList.toggle('hidden', ok);
+      if (ok) { document.getElementById('gate').classList.add('hidden'); document.getElementById('content').classList.remove('hidden'); }
+    }
+  </script>
 </body>
 </html>

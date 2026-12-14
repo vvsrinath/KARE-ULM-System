@@ -1,0 +1,48 @@
+name: Build Windows Installers
+
+# NOTE: GitHub Actions uses cloud runners (internet required for build).
+# Normal KARE ULM lab operation is offline/LAN-only.
+# For fully offline builds, use deployment/windows/build-local.ps1 on an IT Windows machine.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - name: student-kiosk
+            path: apps/student-kiosk
+          - name: lab-console
+            path: apps/lab-console
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        working-directory: ${{ matrix.app.path }}
+        run: npm install
+
+      - name: Build Tauri app
+        working-directory: ${{ matrix.app.path }}
+        run: npm run tauri build
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app.name }}-windows
+          path: |
+            ${{ matrix.app.path }}/src-tauri/target/release/bundle/**
