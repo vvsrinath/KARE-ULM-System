@@ -8,6 +8,7 @@ import { Computer } from '../models/computer.js'
 import { PermanentAssignment } from '../models/permanent-assignment.js'
 import { PracticalSession } from '../models/practical-session.js'
 import { TemporaryAssignment } from '../models/temporary-assignment.js'
+import { withOptionalTransaction } from '../db/transaction.js'
 
 export const allocationsRouter = Router()
 
@@ -47,18 +48,29 @@ allocationsRouter.post('/labs/:labId/permanent-assignments', requireAuth, requir
     const parsed = permanentSchema.safeParse({ ...request.body, labId: request.params.labId })
     if (!parsed.success) return response.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Permanent assignment payload is invalid.', details: parsed.error.flatten() } })
 
-    const computer = await Computer.findOne({ computerId: parsed.data.computerId, labId: parsed.data.labId, active: true })
-    if (!computer) return response.status(404).json({ error: { code: 'COMPUTER_NOT_FOUND', message: 'Computer not found in this lab.' } })
+    const assignment = await withOptionalTransaction(async (session) => {
+      const computerQ = Computer.findOne({ computerId: parsed.data.computerId, labId: parsed.data.labId, active: true })
+      const computer = await (session ? computerQ.session(session) : computerQ)
+      if (!computer) throw Object.assign(new Error('Computer not found in this lab.'), { status: 404, code: 'COMPUTER_NOT_FOUND' })
 
-    const existingStudent = await PermanentAssignment.findOne({ studentId: parsed.data.studentId, academicYearId: parsed.data.academicYearId, status: 'ACTIVE' })
-    if (existingStudent) return response.status(409).json({ error: { code: 'STUDENT_ALREADY_ASSIGNED', message: 'Student already has an active permanent assignment for this academic year.' } })
-    const existingComputer = await PermanentAssignment.findOne({ computerId: parsed.data.computerId, academicYearId: parsed.data.academicYearId, status: 'ACTIVE' })
-    if (existingComputer) return response.status(409).json({ error: { code: 'COMPUTER_ALREADY_ASSIGNED', message: 'Computer already has an active permanent assignment for this academic year.' } })
+      const studentQ = PermanentAssignment.findOne({ studentId: parsed.data.studentId, academicYearId: parsed.data.academicYearId, status: 'ACTIVE' })
+      const existingStudent = await (session ? studentQ.session(session) : studentQ)
+      if (existingStudent) throw Object.assign(new Error('Student already has an active permanent assignment for this academic year.'), { status: 409, code: 'STUDENT_ALREADY_ASSIGNED' })
 
-    const assignment = await PermanentAssignment.create({ ...parsed.data, assignedBy: request.auth!.sub, validFrom: new Date(), status: 'ACTIVE' })
-    await AuditEvent.create({ eventId: randomUUID(), labId: parsed.data.labId, actorId: request.auth!.sub, actorRole: request.auth!.role, action: 'PERMANENT_ASSIGNMENT_CREATED', resourceType: 'PERMANENT_ASSIGNMENT', resourceId: assignment.assignmentId, reason: parsed.data.reason, occurredAt: new Date(), metadata: { studentId: assignment.studentId, computerId: assignment.computerId, academicYearId: assignment.academicYearId } })
+      const compQ = PermanentAssignment.findOne({ computerId: parsed.data.computerId, academicYearId: parsed.data.academicYearId, status: 'ACTIVE' })
+      const existingComputer = await (session ? compQ.session(session) : compQ)
+      if (existingComputer) throw Object.assign(new Error('Computer already has an active permanent assignment for this academic year.'), { status: 409, code: 'COMPUTER_ALREADY_ASSIGNED' })
+
+      const created = await PermanentAssignment.create([{ ...parsed.data, assignedBy: request.auth!.sub, validFrom: new Date(), status: 'ACTIVE' }], session ? { session } : {})
+      const a = created[0]
+      await AuditEvent.create([{ eventId: randomUUID(), labId: parsed.data.labId, actorId: request.auth!.sub, actorRole: request.auth!.role, action: 'PERMANENT_ASSIGNMENT_CREATED', resourceType: 'PERMANENT_ASSIGNMENT', resourceId: a.assignmentId, reason: parsed.data.reason, occurredAt: new Date(), metadata: { studentId: a.studentId, computerId: a.computerId, academicYearId: a.academicYearId } }], session ? { session } : {})
+      return a
+    })
     response.status(201).json({ assignment })
-  } catch (error) { next(error) }
+  } catch (error: any) {
+    if (error?.status && error?.code) return response.status(error.status).json({ error: { code: error.code, message: error.message } })
+    next(error)
+  }
 })
 
 const tempSchema = z.object({

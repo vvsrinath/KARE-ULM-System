@@ -11,7 +11,9 @@ const envSchema = z.object({
   MONGODB_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
   JWT_SECRET: z.string().min(32).default('development-only-secret-change-before-production'),
   AUTH_COOKIE_NAME: z.string().default('unilab_session'),
-  AUTH_SESSION_HOURS: z.coerce.number().int().positive().default(8)
+  AUTH_SESSION_HOURS: z.coerce.number().int().positive().default(8),
+  TRUST_DEVICE_CERT_HEADER: z.string().default('false'),
+  DEVICE_CERT_HEADER: z.string().default('x-client-cert-sha256')
 })
 
 export const env = envSchema.parse(process.env)

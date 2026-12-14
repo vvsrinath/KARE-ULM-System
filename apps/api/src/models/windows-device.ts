@@ -5,6 +5,13 @@ export interface WindowsDeviceDocument {
   labId: string
   devicePublicId: string
   credentialHash: string
+  certFingerprintSha256?: string
+  certPublicKeyPem?: string
+  certSubject?: string
+  certIssuedAt?: Date
+  certExpiresAt?: Date
+  certRevokedAt?: Date
+  authMode: 'TOKEN_HASH' | 'MTLS_CERT'
   enrollmentStatus: 'PENDING' | 'ENROLLED' | 'RETIRED'
   agentVersion?: string
   lastSeenAt?: Date
@@ -22,6 +29,13 @@ const schema = new mongoose.Schema<WindowsDeviceDocument>({
   labId: { type: String, required: true, trim: true },
   devicePublicId: { type: String, required: true, unique: true, trim: true },
   credentialHash: { type: String, required: true },
+  certFingerprintSha256: { type: String, trim: true, index: true },
+  certPublicKeyPem: { type: String },
+  certSubject: { type: String, trim: true },
+  certIssuedAt: Date,
+  certExpiresAt: Date,
+  certRevokedAt: Date,
+  authMode: { type: String, enum: ['TOKEN_HASH', 'MTLS_CERT'], default: 'TOKEN_HASH' },
   enrollmentStatus: { type: String, enum: ['PENDING', 'ENROLLED', 'RETIRED'], default: 'PENDING' },
   agentVersion: { type: String, trim: true },
   lastSeenAt: Date,

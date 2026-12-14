@@ -166,3 +166,39 @@ deviceEnrollmentRouter.post('/requests/:requestId/reject', requireAuth, requireR
     return response.json({ success: true, requestId: enrollment.requestId, status: 'REJECTED' })
   } catch (error) { return next(error) }
 })
+
+const certSchema = z.object({
+  certFingerprintSha256: z.string().min(16).max(256),
+  certPublicKeyPem: z.string().max(10000).optional(),
+  certSubject: z.string().max(300).optional(),
+  certExpiresAt: z.string().datetime({ offset: true }).optional(),
+  authMode: z.enum(['TOKEN_HASH', 'MTLS_CERT']).default('MTLS_CERT')
+})
+
+deviceEnrollmentRouter.post('/devices/:computerId/cert', requireAuth, requireRole('SUPER_ADMIN'), async (request, response, next) => {
+  try {
+    const parsed = certSchema.safeParse(request.body)
+    if (!parsed.success) return response.status(400).json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid certificate payload.', details: parsed.error.flatten() } })
+    const device = await WindowsDevice.findOneAndUpdate(
+      { computerId: request.params.computerId, enrollmentStatus: 'ENROLLED' },
+      { $set: { certFingerprintSha256: parsed.data.certFingerprintSha256.toLowerCase().replace(/:/g, ''), certPublicKeyPem: parsed.data.certPublicKeyPem, certSubject: parsed.data.certSubject, certIssuedAt: new Date(), certExpiresAt: parsed.data.certExpiresAt ? new Date(parsed.data.certExpiresAt) : undefined, certRevokedAt: undefined, authMode: parsed.data.authMode } },
+      { new: true }
+    )
+    if (!device) return response.status(404).json({ success: false, error: { code: 'DEVICE_NOT_FOUND', message: 'Enrolled device not found.' } })
+    await AuditEvent.create({ eventId: randomUUID(), labId: device.labId, actorId: request.auth!.sub, actorRole: 'SUPER_ADMIN', action: 'DEVICE_CERT_REGISTERED', resourceType: 'DEVICE', resourceId: device.computerId, occurredAt: new Date(), metadata: { authMode: parsed.data.authMode } })
+    return response.json({ success: true, computerId: device.computerId, authMode: device.authMode, certFingerprintSha256: device.certFingerprintSha256 })
+  } catch (error) { return next(error) }
+})
+
+deviceEnrollmentRouter.post('/devices/:computerId/revoke-cert', requireAuth, requireRole('SUPER_ADMIN'), async (request, response, next) => {
+  try {
+    const device = await WindowsDevice.findOneAndUpdate(
+      { computerId: request.params.computerId },
+      { $set: { certRevokedAt: new Date(), authMode: 'TOKEN_HASH' } },
+      { new: true }
+    )
+    if (!device) return response.status(404).json({ success: false, error: { code: 'DEVICE_NOT_FOUND', message: 'Device not found.' } })
+    await AuditEvent.create({ eventId: randomUUID(), labId: device.labId, actorId: request.auth!.sub, actorRole: 'SUPER_ADMIN', action: 'DEVICE_CERT_REVOKED', resourceType: 'DEVICE', resourceId: device.computerId, occurredAt: new Date() })
+    return response.json({ success: true, computerId: device.computerId, authMode: device.authMode })
+  } catch (error) { return next(error) }
+})

@@ -16,6 +16,7 @@ import { deviceEnrollmentRouter } from './routes/device-enrollment.js'
 import { reportsRouter } from './routes/reports.js'
 import { deviceConfigRouter } from './routes/device-config.js'
 import { allocationsRouter } from './routes/allocations.js'
+import { crudRouter } from './routes/crud.js'
 
 export function createApp() {
   const app = express()
@@ -49,6 +50,7 @@ export function createApp() {
   app.use('/api/labs', reportsRouter)
   app.use('/api/labs', deviceConfigRouter)
   app.use('/api', allocationsRouter)
+  app.use('/api', crudRouter)
   app.use('/api/device-enrollment', deviceEnrollmentRouter)
 
   app.use((request, response) => {
