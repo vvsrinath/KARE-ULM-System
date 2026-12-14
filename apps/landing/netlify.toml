@@ -1,5 +1,10 @@
 [build]
   publish = "."
+  command = ""
+
+[[edge_functions]]
+  function = "basic-auth"
+  path = "/*"
 
 [[headers]]
   for = "/*"
@@ -7,3 +12,4 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "no-referrer"
+    Cache-Control = "no-store"
