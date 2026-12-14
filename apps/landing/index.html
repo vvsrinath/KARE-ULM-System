@@ -30,7 +30,7 @@
       <label>Access password<input id="pw" type="password" placeholder="Enter password" /></label>
       <p style="margin-top:16px"><button class="btn" onclick="unlock()">Continue</button></p>
       <p id="err" class="error hidden">Incorrect password.</p>
-      <p class="muted">Note: this static-page password is a basic access gate for convenience. Real security is enforced by backend login, device enrollment approval, RBAC, and Windows policies.</p>
+      <p class="muted">Private link/password is a basic convenience gate only. For real protection, enable Netlify password protection or private access. Real security is enforced by backend login, device enrollment approval, RBAC, and Windows policies.</p>
     </div>
 
     <div class="card hidden" id="content">
@@ -53,13 +53,20 @@
     </div>
   </div>
   <script>
-    // Basic convenience gate only. Do not treat as real security.
+    // Convenience gate only. For real protection use Netlify site password / Identity / private deploy.
     const ACCESS_PASSWORD = 'KARE-ULM-2026';
+    function showContent() {
+      document.getElementById('gate').classList.add('hidden');
+      document.getElementById('content').classList.remove('hidden');
+    }
     function unlock() {
       const ok = document.getElementById('pw').value === ACCESS_PASSWORD;
       document.getElementById('err').classList.toggle('hidden', ok);
-      if (ok) { document.getElementById('gate').classList.add('hidden'); document.getElementById('content').classList.remove('hidden'); }
+      if (ok) showContent();
     }
+    // Private link support: https://.../#access=KARE-ULM-2026
+    const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+    if (hash.get('access') === ACCESS_PASSWORD) showContent();
   </script>
 </body>
 </html>
