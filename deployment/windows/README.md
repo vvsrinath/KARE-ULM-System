@@ -31,8 +31,16 @@ Install one desktop app:
 - Full-screen kiosk mode (Windows policy/Assigned Access + Tauri config).
 - One-time enrollment only.
 
+## Single installer option (recommended for users)
+Use one Windows installer (`KARE-ULM-Setup.exe`) built with Inno Setup/Tauri bundling:
+- Student PC: install **Student Kiosk** component only.
+- Faculty/Admin main PC: install **Lab Console** component.
+- Lab Server PC: install **Server** component (+ Node.js LTS + MongoDB Community prerequisites).
+
+True one-click "everything" on a fresh PC requires bundling Node.js, MongoDB, and WebView2 runtimes (IT-approved). Template: `deployment/windows/KARE-ULM-Installer.iss`.
+
 ## Offline dependency strategy
-- Build Tauri installers on an IT build machine.
-- Bundle npm dependencies using `npm ci` with a local npm cache/mirror, or ship `node_modules` in an internal release zip (IT-controlled).
-- Install MongoDB/Node from offline installers.
-- Do not require internet during normal lab operation.
+- Build installers on an IT build machine.
+- Bundle npm dependencies using `npm ci` with local cache/mirror.
+- Install MongoDB/Node/WebView2 from offline installers.
+- No internet required during normal lab operation.
