@@ -1,6 +1,10 @@
-# UniLab Access
+# KARE ULM
 
-**UniLab Access** is an offline, LAN-based university computer laboratory management system.
+**Official software name:** Kalasalingam Academy of Research and Education (KARE), formerly Kalasalingam University (KLU) - University Lab Monitoring and Management System (ULM).
+
+The short name used in the interface is **KARE ULM**. The KARE logo is applied in the faculty dashboard (sidebar, header, dashboard, every module placeholder page, footer, browser title/favicon), the backend API response, OpenAPI docs, and this documentation. The student-client skeleton also includes the official logo and naming constants for the future PySide6 client.
+
+KARE ULM is an offline, LAN-based university computer laboratory management system.
 
 It is designed so that **each laboratory is independent**: the faculty computer in that lab runs the local backend, hosts the local SQLite database, serves the faculty dashboard, and communicates with student desktop clients over the same LAN. No cloud, no internet dependency, no university-wide central server.
 
@@ -10,7 +14,7 @@ It is designed so that **each laboratory is independent**: the faculty computer 
 
 ## 1. What this project is
 
-UniLab Access helps a university lab manage:
+KARE ULM helps a university lab manage:
 - Faculty/admin accounts and roles
 - Students and semester enrollments (planned)
 - Classes, sections, subjects, practicals, timetables (planned)
@@ -58,11 +62,11 @@ All data stays local to the laboratory.
 ## 3. Repository structure
 
 ```text
-unilab-access/
+kare-ulm/
 ├── backend/                  # FastAPI backend
 │   ├── app/
 │   │   ├── api/              # API routes (health now; modules later)
-│   │   ├── core/             # config/settings
+│   │   ├── core/             # config/settings and official branding constants
 │   │   ├── models/           # SQLAlchemy models
 │   │   ├── schemas/          # Pydantic schemas (Phase 2+)
 │   │   ├── services/         # business logic (Phase 2+)
@@ -79,9 +83,11 @@ unilab-access/
 │   ├── .env.example
 │   └── requirements.txt
 ├── faculty-dashboard/        # React + TS + Vite + Tailwind dashboard
+│   ├── public/kare-logo.png   # supplied KARE logo (favicon + UI)
 │   ├── src/
+│   │   ├── branding.ts        # official KARE/KLU/ULM names
 │   │   ├── pages/DashboardPage.tsx
-│   │   ├── components/
+│   │   ├── components/Brand.tsx
 │   │   ├── layouts/
 │   │   ├── services/
 │   │   ├── hooks/
@@ -92,7 +98,8 @@ unilab-access/
 │   ├── package.json
 │   └── vite.config.ts
 ├── student-client/           # PySide6 student app (Phase 4+ skeleton)
-│   ├── app/ services/ device_identity/ networking/ monitoring/ ui/ tests/
+│   ├── app/ services/ device_identity/ networking/ monitoring/ tests/
+│   └── ui/branding.py + ui/assets/kare-logo.png
 ├── deployment/               # Windows scripts/config (Phase 12)
 ├── docs/                     # architecture/security/ops docs
 ├── .gitignore
@@ -112,7 +119,8 @@ unilab-access/
 - Alembic configured (`backend/alembic.ini`, `backend/migrations/env.py`) and initial migration added (`0001_initial_foundation.py`).
 - Health-check endpoint: `GET /api/health` (checks DB connectivity).
 - Configuration management via env vars (`backend/app/core/config.py`, `.env.example`).
-- Basic faculty dashboard shell (sidebar, routes, dashboard page) that shows **real backend health** (no fake stats).
+- Official KARE / former KLU / ULM branding with the supplied logo (`backend/app/core/branding.py`, `faculty-dashboard/public/kare-logo.png`, `faculty-dashboard/src/branding.ts`, `student-client/ui/branding.py`).
+- Basic faculty dashboard shell (sidebar, header, dashboard, every placeholder page, footer, favicon) that shows **real backend health** (no fake stats).
 - Automated backend tests (pytest).
 
 ### Not implemented yet (by design, later phases)
@@ -190,10 +198,11 @@ pytest -q
 ```
 
 ### Phase 1 test result (executed)
-- `4 passed, 1 warning` (pytest)
+- `5 passed, 1 warning` (pytest)
 - Tests cover:
   - `GET /api/health` returns OK and DB connected
   - health response includes lab id
+  - health response includes official KARE / KLU / ULM branding fields
   - config parsing/defaults
 
 ---
@@ -201,13 +210,18 @@ pytest -q
 ## 7. API (Phase 1)
 
 ### Health
-- `GET /api/health` — returns service status, environment, lab id, SQLite DB connectivity.
+- `GET /api/health` — returns official software/institution branding, service status, environment, lab id, and SQLite DB connectivity.
 
 Example response:
 ```json
 {
   "status": "ok",
-  "service": "unilab-access-api",
+  "service": "kare-ulm-api",
+  "software_name": "Kalasalingam Academy of Research and Education (KARE), formerly Kalasalingam University (KLU) - University Lab Monitoring and Management System (ULM)",
+  "short_name": "KARE ULM",
+  "institution": "Kalasalingam Academy of Research and Education (KARE)",
+  "former_institution": "formerly Kalasalingam University (KLU)",
+  "system_name": "University Lab Monitoring and Management System (ULM)",
   "environment": "development",
   "lab_id": "lab-01",
   "database": { "connected": true, "engine": "sqlite" }
@@ -221,6 +235,7 @@ Example response:
 Backend config is loaded from environment variables / `.env` (see `backend/.env.example`):
 
 - `APP_NAME`, `APP_ENV`
+- `INSTITUTION_NAME`, `FORMER_INSTITUTION_NAME`, `SYSTEM_NAME`, `SHORT_NAME`, `SERVICE_NAME` (branding)
 - `LAB_ID`, `LAB_NAME`
 - `API_HOST`, `API_PORT`
 - `DATABASE_URL` (SQLite)

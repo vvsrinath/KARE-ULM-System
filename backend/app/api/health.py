@@ -18,7 +18,12 @@ def health_check(db: Session = Depends(get_db)) -> dict:
 
     return {
         "status": "ok" if db_ok else "degraded",
-        "service": "unilab-access-api",
+        "service": settings.service_name,
+        "software_name": settings.app_name,
+        "short_name": settings.short_name,
+        "institution": settings.institution_name,
+        "former_institution": settings.former_institution_name,
+        "system_name": settings.system_name,
         "environment": settings.app_env,
         "lab_id": settings.lab_id,
         "database": {"connected": db_ok, "engine": "sqlite"},

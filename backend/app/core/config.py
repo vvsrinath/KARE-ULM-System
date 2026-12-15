@@ -1,17 +1,34 @@
 from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.core.branding import (
+    FORMER_INSTITUTION_NAME,
+    FULL_NAME,
+    INSTITUTION_NAME,
+    SERVICE_NAME,
+    SHORT_NAME,
+    SYSTEM_NAME,
+)
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "UniLab Access"
+    # Official KARE / former KLU / ULM branding
+    app_name: str = FULL_NAME
+    institution_name: str = INSTITUTION_NAME
+    former_institution_name: str = FORMER_INSTITUTION_NAME
+    system_name: str = SYSTEM_NAME
+    short_name: str = SHORT_NAME
+    service_name: str = SERVICE_NAME
+
     app_env: str = "development"
     lab_id: str = "lab-01"
     lab_name: str = "Computer Laboratory"
     api_host: str = "127.0.0.1"
     api_port: int = 8000
-    database_url: str = "sqlite:///./unilab_access.db"
+    database_url: str = "sqlite:///./kare_ulm.db"
     secret_key: str = "change-this-in-production-use-a-long-random-secret"
     access_token_expire_minutes: int = 480
     cors_origins: str = "http://localhost:5173"
