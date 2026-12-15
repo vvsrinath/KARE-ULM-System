@@ -77,7 +77,8 @@ export function DashboardPage() {
             <li>Alembic migrations initialized (initial foundation migration)</li>
             <li>React + TypeScript + Vite + Tailwind dashboard shell</li>
             <li>Official KARE / former KLU / ULM branding in UI, API, and docs</li>
-            <li>Automated backend tests (pytest)</li>
+            <li>Installable student client foundation with enrollment/heartbeat API</li>
+            <li>Automated backend and student-client tests (pytest)</li>
           </ul>
           <p className="mt-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
             Modules like students, sessions, attendance, monitoring, exams are not implemented yet. They will be built in

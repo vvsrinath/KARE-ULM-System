@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     short_name: str = SHORT_NAME
     service_name: str = SERVICE_NAME
 
+    # Student client settings
+    student_enrollment_code: str = ""
+    client_poll_interval_seconds: int = 15
+
     app_env: str = "development"
     lab_id: str = "lab-01"
     lab_name: str = "Computer Laboratory"
@@ -34,6 +38,10 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     backup_dir: str = "./backups"
     heartbeat_timeout_seconds: int = 45
+
+    @property
+    def enrollment_code_required(self) -> bool:
+        return bool(self.student_enrollment_code.strip())
 
     @property
     def cors_origin_list(self) -> list[str]:

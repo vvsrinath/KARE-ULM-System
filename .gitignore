@@ -20,6 +20,11 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# PyInstaller / Windows packaging
+build/
+*.spec
+deployment/windows/output/
+
 # OS/editor
 .DS_Store
 .vscode/

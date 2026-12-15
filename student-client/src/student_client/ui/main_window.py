@@ -1,0 +1,257 @@
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QPixmap
+from PySide6.QtWidgets import (
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from student_client import __version__
+from student_client.api_client import ApiError, ClientApi
+from student_client.branding import (
+    FORMER_INSTITUTION_NAME,
+    FULL_NAME,
+    INSTITUTION_NAME,
+    LOGO_PATH,
+    SHORT_NAME,
+    SYSTEM_NAME,
+    window_title,
+)
+from student_client.config import (
+    ClientConfig,
+    ConfigError,
+    config_path,
+    load_config,
+    save_config,
+)
+from student_client.device_identity import os_info
+from student_client.ui.setup_dialog import SetupDialog
+
+
+class MainWindow(QMainWindow):
+    def __init__(
+        self,
+        config_file: Path | None = None,
+        *,
+        open_setup_on_start: bool = True,
+        refresh_on_start: bool = True,
+    ) -> None:
+        super().__init__()
+        self.config_file = config_file
+        self.config: ClientConfig = load_config(config_file)
+        self.enrollment_status = "unknown"
+
+        self.setMinimumWidth(720)
+        self.setWindowTitle(window_title(self.config.lab_id or None))
+        self._build_ui()
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh_status)
+        self.timer.start(max(5, self.config.poll_interval_seconds) * 1000)
+
+        if self.config.is_configured:
+            if refresh_on_start:
+                QTimer.singleShot(0, self.refresh_status)
+        elif open_setup_on_start:
+            QTimer.singleShot(0, self.open_setup)
+
+    def _build_ui(self) -> None:
+        central = QWidget()
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+
+        brand_row = QHBoxLayout()
+        logo = QLabel()
+        if LOGO_PATH.exists():
+            pixmap = QPixmap(str(LOGO_PATH))
+            logo.setPixmap(pixmap.scaled(200, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        logo.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        brand_row.addWidget(logo)
+
+        brand_text = QVBoxLayout()
+        short = QLabel(f"<h2 style='margin:0;'>{SHORT_NAME}</h2>")
+        institution = QLabel(INSTITUTION_NAME)
+        former = QLabel(FORMER_INSTITUTION_NAME)
+        system = QLabel(SYSTEM_NAME)
+        for label in (institution, former, system):
+            label.setStyleSheet("color:#475569;")
+            label.setWordWrap(True)
+        brand_text.addWidget(short)
+        brand_text.addWidget(institution)
+        brand_text.addWidget(former)
+        brand_text.addWidget(system)
+        brand_row.addLayout(brand_text, 1)
+        root.addLayout(brand_row)
+
+        status_group = QGroupBox("Local lab connection")
+        form = QFormLayout(status_group)
+        self.connection_label = QLabel("Not checked")
+        self.server_label = QLabel(self.config.server_url or "Not configured")
+        self.lab_label = QLabel(self.config.lab_id or "-")
+        self.device_label = QLabel(self.config.device_id)
+        self.device_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.enrollment_label = QLabel("Unknown")
+        form.addRow("Connection", self.connection_label)
+        form.addRow("Server", self.server_label)
+        form.addRow("Lab", self.lab_label)
+        form.addRow("This PC", self.device_label)
+        form.addRow("Enrollment", self.enrollment_label)
+        root.addWidget(status_group)
+
+        enroll_group = QGroupBox("Enroll this PC")
+        enroll_row = QHBoxLayout(enroll_group)
+        self.code_edit = QLineEdit()
+        self.code_edit.setPlaceholderText("Enrollment code (leave blank if your lab does not use one)")
+        self.code_edit.setEchoMode(QLineEdit.Password)
+        self.enroll_button = QPushButton("Enroll / refresh")
+        self.enroll_button.clicked.connect(self.enroll)
+        enroll_row.addWidget(self.code_edit, 1)
+        enroll_row.addWidget(self.enroll_button)
+        root.addWidget(enroll_group)
+
+        actions = QHBoxLayout()
+        refresh_button = QPushButton("Refresh status")
+        refresh_button.clicked.connect(self.refresh_status)
+        setup_button = QPushButton("Change server")
+        setup_button.clicked.connect(self.open_setup)
+        folder_button = QPushButton("Open config folder")
+        folder_button.clicked.connect(self.open_config_folder)
+        actions.addWidget(refresh_button)
+        actions.addWidget(setup_button)
+        actions.addWidget(folder_button)
+        actions.addStretch(1)
+        root.addLayout(actions)
+
+        note = QLabel(
+            "This client verifies the local lab server and enrolls this PC. "
+            "Sessions, allocation, attendance and examination mode are planned and not enabled yet."
+        )
+        note.setWordWrap(True)
+        note.setStyleSheet("color:#92400e; background:#fffbeb; border:1px solid #fde68a; padding:8px;")
+        root.addWidget(note)
+
+        version_label = QLabel(f"{SHORT_NAME} {__version__} | {FULL_NAME}")
+        version_label.setWordWrap(True)
+        version_label.setStyleSheet("color:#64748b;")
+        root.addWidget(version_label)
+
+        self.statusBar().showMessage("Ready")
+        self._set_connection("Not checked", False)
+        self._render_enrollment()
+
+    def _set_connection(self, text: str, ok: bool) -> None:
+        self.connection_label.setText(text)
+        self.connection_label.setStyleSheet(
+            "color:#15803d; font-weight:600;" if ok else "color:#b91c1c; font-weight:600;"
+        )
+
+    def _render_enrollment(self) -> None:
+        labels = {
+            "approved": "Approved",
+            "not_enrolled": "Not enrolled",
+            "revoked": "Revoked - contact faculty",
+            "unknown": "Unknown",
+        }
+        colors = {
+            "approved": "#15803d",
+            "not_enrolled": "#b45309",
+            "revoked": "#b91c1c",
+        }
+        text = labels.get(self.enrollment_status, self.enrollment_status.replace("_", " ").title())
+        self.enrollment_label.setText(text)
+        self.enrollment_label.setStyleSheet(
+            f"color:{colors.get(self.enrollment_status, '#475569')}; font-weight:600;"
+        )
+        self.enroll_button.setEnabled(self.enrollment_status != "revoked")
+
+    def _update_title(self) -> None:
+        self.setWindowTitle(window_title(self.config.lab_id or None))
+
+    def refresh_status(self) -> None:
+        if not self.config.is_configured:
+            self._set_connection("Not configured - click Change server", False)
+            self.enrollment_status = "unknown"
+            self._render_enrollment()
+            return
+
+        try:
+            with ClientApi(self.config.server_url) as api:
+                health = api.health()
+                client_config = api.config()
+
+                new_lab = str(client_config.get("lab_id") or "")
+                if new_lab and new_lab != self.config.lab_id:
+                    self.config.lab_id = new_lab
+                    save_config(self.config, self.config_file)
+
+                try:
+                    device = api.device_status(self.config.device_id)
+                    self.enrollment_status = str(device.get("status") or "unknown")
+                except ApiError as exc:
+                    self.enrollment_status = "not_enrolled" if "HTTP 404" in str(exc) else "unknown"
+        except (ApiError, ConfigError) as exc:
+            self._set_connection(f"Offline - {exc}", False)
+            self.enrollment_status = "unknown"
+            self._render_enrollment()
+            return
+
+        ok = str(health.get("status")) == "ok"
+        self._set_connection(f"Connected ({health.get('status', 'unknown')})" if ok else "Server degraded", ok)
+        self.server_label.setText(self.config.server_url)
+        lab_text = self.config.lab_id or "-"
+        if client_config.get("lab_name"):
+            lab_text = f"{lab_text} - {client_config['lab_name']}"
+        self.lab_label.setText(str(lab_text))
+        self.device_label.setText(self.config.device_id)
+        self._render_enrollment()
+        self._update_title()
+        self.statusBar().showMessage(f"Last checked {datetime.now():%H:%M:%S}")
+
+    def enroll(self) -> None:
+        if not self.config.is_configured:
+            QMessageBox.warning(self, SHORT_NAME, "Set the lab server first using Change server.")
+            return
+
+        code = self.code_edit.text().strip() or None
+        try:
+            with ClientApi(self.config.server_url) as api:
+                result = api.enroll(
+                    device_id=self.config.device_id,
+                    device_name=self.config.device_name,
+                    os_info=os_info(),
+                    app_version=__version__,
+                    enrollment_code=code,
+                )
+                api.heartbeat(self.config.device_id)
+        except (ApiError, ConfigError) as exc:
+            QMessageBox.warning(self, "Enrollment failed", str(exc))
+            return
+
+        self.enrollment_status = str(result.get("status") or "approved")
+        self.code_edit.clear()
+        self._render_enrollment()
+        self.statusBar().showMessage("This PC is enrolled")
+        QMessageBox.information(self, "Enrollment complete", str(result.get("message") or "This PC is enrolled."))
+
+    def open_setup(self) -> None:
+        dialog = SetupDialog(self.config, self.config_file, self)
+        if dialog.exec():
+            self.config = load_config(self.config_file)
+            self._update_title()
+            self.refresh_status()
+
+    def open_config_folder(self) -> None:
+        target = self.config_file or config_path()
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(target.parent)))
