@@ -1,327 +1,279 @@
-# KARE ULM System
+# UniLab Access
 
-**KARE ULM System (Kalasalingam University Lab Management System)** is a LAN-first, offline-capable lab computer management platform for university computer labs.
+**UniLab Access** is an offline, LAN-based university computer laboratory management system.
 
-It supports:
-- Student PC one-time enrollment and admin approval
-- Permanent (academic-year) PC allocation
-- Temporary (one practical session) PC replacement
-- BookMyShow-style PC grid for faculty/admin
-- Attendance/session records, reports, and audit logging
-- Windows device command queue (predefined commands only)
-- Local LAN sync foundation (outbox/worker)
-- Two Windows desktop apps (Student Kiosk, Faculty/Admin Lab Console) + a protected landing/download page
+It is designed so that **each laboratory is independent**: the faculty computer in that lab runs the local backend, hosts the local SQLite database, serves the faculty dashboard, and communicates with student desktop clients over the same LAN. No cloud, no internet dependency, no university-wide central server.
 
-> Designed for local lab networks. Normal operation does not require internet.
+> **Status:** Phase 1 (Foundation) completed. Later modules are scaffolded/planned and not yet implemented.
 
 ---
 
-## 1. Architecture (simple)
+## 1. What this project is
 
-**Modular monolith (not microservices):**
-- **Backend (authoritative):** Node.js + Express + TypeScript + MongoDB (Mongoose)
-- **Student Kiosk app:** React + Vite + Tauri (Windows desktop, fullscreen kiosk)
-- **Lab Console app:** React + Vite + Tauri (Windows desktop, faculty/admin)
-- **Landing page:** static HTML (Netlify) with server-side Basic Auth (Edge Function)
-- **Windows management:** PowerShell scripts/policies (IT-reviewed)
+UniLab Access helps a university lab manage:
+- Faculty/admin accounts and roles
+- Students and semester enrollments (planned)
+- Classes, sections, subjects, practicals, timetables (planned)
+- Practical sessions (one active session per lab) (planned)
+- Student-to-PC allocation (automatic/manual/replacement) (planned)
+- Attendance (session-based, validated by backend) (planned)
+- Computer inventory, enrollment, heartbeat, and monitoring (planned)
+- Examination Mode (separate temporary roster/seating/attendance) (planned)
+- Maintenance Mode and maintenance history (planned)
+- Reports (PDF/CSV), audit logs, backups (planned)
 
-**Source of truth:** backend + MongoDB.  
-**UI is not a security boundary.** Real enforcement is done by backend RBAC/auth + Windows/IT policy + device enrollment/approval.
+All data stays local to the laboratory.
 
 ---
 
-## 2. Repository structure
+## 2. Architecture (Phase 1 decision)
+
+### Independent lab architecture
+- **Faculty computer = local server** (FastAPI + SQLite + dashboard + monitoring endpoint).
+- **Student computers = desktop clients** (PySide6, planned) that talk to the local backend over LAN.
+- **No direct DB access from student PCs.** Only backend reads/writes SQLite.
+- **No hardcoded server IP in code.** Server host/port are configured via `.env`.
+
+### Communication model
+- HTTP JSON APIs (FastAPI)
+- WebSockets planned for live status (Phase 5)
+- Configurable server hostname/IP in local config
+
+### Database model
+- **SQLite** (single DB per lab) with:
+  - WAL mode enabled
+  - Foreign keys enforced
+  - Timestamps on core tables
+- **SQLAlchemy 2.0** ORM + **Alembic** migrations
+- Repository/service-layer direction so PostgreSQL could be supported later without rewriting the app
+
+### Why this stack
+- **Python + FastAPI**: clear backend APIs, validation, easy local Windows deployment.
+- **SQLite**: lightweight, offline, zero external DB server.
+- **React + TypeScript + Vite + Tailwind**: maintainable faculty dashboard.
+- **PySide6**: native Windows student desktop client (planned).
+
+---
+
+## 3. Repository structure
 
 ```text
-apps/
-  api/                 # Express + MongoDB backend (main server)
-  lab-console/         # Faculty/Admin desktop app (Tauri + React)
-  student-kiosk/       # Student desktop kiosk app (Tauri + React)
-  landing/             # Netlify landing/download page (protected)
-packages/
-  contracts/           # Shared Zod contracts/types
-windows-management/    # Windows/PowerShell scripts (enrollment, kiosk, policies)
-deployment/windows/    # Windows deployment scripts, checklist, cert/replica helpers
-docs/                  # Design docs (DB, security, Windows management)
-.github/workflows/     # GitHub Actions (Windows installer builds)
+unilab-access/
+├── backend/                  # FastAPI backend
+│   ├── app/
+│   │   ├── api/              # API routes (health now; modules later)
+│   │   ├── core/             # config/settings
+│   │   ├── models/           # SQLAlchemy models
+│   │   ├── schemas/          # Pydantic schemas (Phase 2+)
+│   │   ├── services/         # business logic (Phase 2+)
+│   │   ├── repositories/     # DB access layer (Phase 2+)
+│   │   ├── security/         # auth/permissions (Phase 2+)
+│   │   ├── database/         # engine/session/Base
+│   │   ├── monitoring/       # heartbeats/live status (Phase 5)
+│   │   ├── reports/          # PDF/CSV reports (Phase 10)
+│   │   ├── backups/          # backup/restore (Phase 11)
+│   │   └── main.py           # FastAPI app entry
+│   ├── migrations/           # Alembic migrations
+│   │   └── versions/0001_initial_foundation.py
+│   ├── tests/                # pytest tests
+│   ├── .env.example
+│   └── requirements.txt
+├── faculty-dashboard/        # React + TS + Vite + Tailwind dashboard
+│   ├── src/
+│   │   ├── pages/DashboardPage.tsx
+│   │   ├── components/
+│   │   ├── layouts/
+│   │   ├── services/
+│   │   ├── hooks/
+│   │   ├── types/
+│   │   ├── routes/
+│   │   ├── App.tsx
+│   │   └── main.tsx
+│   ├── package.json
+│   └── vite.config.ts
+├── student-client/           # PySide6 student app (Phase 4+ skeleton)
+│   ├── app/ services/ device_identity/ networking/ monitoring/ ui/ tests/
+├── deployment/               # Windows scripts/config (Phase 12)
+├── docs/                     # architecture/security/ops docs
+├── .gitignore
+└── README.md
 ```
 
 ---
 
-## 3. Apps and who uses them
+## 4. Phase 1 completed (foundation)
 
-### Student Kiosk (`apps/student-kiosk`)
-- For **student lab PCs only**.
-- One-time device enrollment request (lab + hostname + device id + admin-issued enrollment code).
-- Shows device status (no fake session data).
-- Fullscreen/kiosk behavior is configured in Tauri and must be enforced by Windows/IT policy for real lockdown.
+### Implemented
+- Project structure created (backend, faculty-dashboard, student-client, deployment, docs).
+- FastAPI backend app (`backend/app/main.py`) with CORS and lifespan startup.
+- SQLite + SQLAlchemy engine/session (`backend/app/database/session.py`).
+- SQLite pragmas enabled on connect: `foreign_keys=ON`, `journal_mode=WAL`, `synchronous=NORMAL`.
+- Initial SQLAlchemy models: `Lab`, `Role`, `User`, `SystemSetting`, `AuditLog`.
+- Alembic configured (`backend/alembic.ini`, `backend/migrations/env.py`) and initial migration added (`0001_initial_foundation.py`).
+- Health-check endpoint: `GET /api/health` (checks DB connectivity).
+- Configuration management via env vars (`backend/app/core/config.py`, `.env.example`).
+- Basic faculty dashboard shell (sidebar, routes, dashboard page) that shows **real backend health** (no fake stats).
+- Automated backend tests (pytest).
 
-### Faculty/Admin Lab Console (`apps/lab-console`)
-- For **faculty/admin** on lab control PC (or authorized admin machine).
-- Login (JWT cookie session).
-- BookMyShow-style PC grid (status view/select).
-- Create enrollment code, approve/reject enrollment requests.
-- Create permanent assignments and temporary (one-session) replacements.
-- Admin CRUD: departments, classes, students, faculty users, settings, academic years, practical sessions.
-- Export PC condition report (HTML/PDF-print view).
-
-### Landing page (`apps/landing`)
-- Public-hosted download page, but protected by **Netlify Edge Basic Auth**.
-- Contains Student Kiosk and Lab Console installer downloads.
-- Set `LANDING_USER` and `LANDING_PASSWORD` in Netlify env vars.
-
----
-
-## 4. Backend (API) features
-
-Base URL (default local): `http://127.0.0.1:3001`
-
-### Main modules
-- **Auth/RBAC**: login/logout/me, roles `SUPER_ADMIN`, `FACULTY`, `STUDENT`
-- **Labs/Computers**: lab create/get/patch, computers list/register
-- **Enrollment**: admin creates one-time enrollment code; device submits request; admin approves/rejects
-- **Device auth**: device token-hash bootstrap + mTLS certificate fingerprint mode (production path)
-- **Device commands**: queue/list/ack predefined commands (no arbitrary shell)
-- **Device config**: device config pull endpoint
-- **Allocations**: academic years, practical sessions, permanent assignments, temporary one-session assignments
-- **Reports**: PC condition report (`json|csv|html`)
-- **Events/Sync**: event ingest (idempotent), sync outbox worker (retry/backoff/ack)
-- **Admin CRUD**: departments, classes, students, faculty, settings
-
-### Important security rules
-- Backend validates all sensitive actions (UI is not trusted).
-- Enrollment code is random, short-lived, single-use (hash stored).
-- Device enrollment requires Super Admin approval.
-- Device command execution must be predefined/audited (no arbitrary command execution).
-- CORS/same-origin protections and rate limiting are enabled.
-- Passwords are hashed (bcrypt). JWT stored in httpOnly cookie.
+### Not implemented yet (by design, later phases)
+- Login/RBAC enforcement, user management UI
+- Student import/enrollment/academic structure
+- Device enrollment/approval and student client
+- Live monitoring/WebSockets
+- Sessions, allocation, attendance
+- Examination mode, maintenance mode
+- Reports, backups, Windows packaging
 
 ---
 
-## 5. Prerequisites
+## 5. Setup and run locally
 
-### For local development
-- Node.js LTS (18+ recommended)
-- npm
-- MongoDB Community Edition (local)
+### Prerequisites
+- Python 3.12+
+- Node.js 18+ and npm
+- (No Docker required)
 
-### For Windows installer builds
-- GitHub Actions (Windows runner) **or** a Windows IT machine with:
-  - Node.js LTS
-  - Rust toolchain (stable)
-  - Visual Studio Build Tools (C++)
-  - WebView2 Runtime
+### A) Backend (FastAPI)
 
-No Docker required.
-
----
-
-## 6. Local setup (development)
-
-### 1) Install dependencies
 ```bash
-npm install
-```
+cd backend
 
-### 2) Configure environment
-```bash
+# create venv (if python3-venv is available)
+python3 -m venv .venv
+source .venv/bin/activate   # Linux/macOS
+# .venv\Scripts\activate    # Windows PowerShell
+
+pip install --upgrade pip
+pip install -r requirements.txt
+
+# optional: copy env
 cp .env.example .env
-```
-Edit `.env` (minimum):
-- `MONGODB_URI`
-- `JWT_SECRET` (long random value)
-- `CORS_ORIGIN` (include local app ports)
-- `SEED_ADMIN_IDENTITY` / `SEED_ADMIN_PASSWORD` (for seed script)
 
-### 3) Start MongoDB locally
-Make sure MongoDB is running on `127.0.0.1:27017` (or your configured URI).
-
-### 4) Start backend API
-```bash
-npm run dev:api
-```
-API health: `http://127.0.0.1:3001/api/health`
-
-### 5) Seed an admin user (first time)
-```bash
-npm run seed:admin --workspace apps/api
+# run API
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### 6) Run desktop UIs (dev)
-Lab Console:
+Health check:
+- http://127.0.0.1:8000/api/health
+
+### B) Database migrations (Alembic)
+
 ```bash
-cd apps/lab-console
+cd backend
+source .venv/bin/activate
+alembic upgrade head
+```
+
+> Note: For local dev convenience, the app also calls `Base.metadata.create_all()` on startup. Production deployment should rely on Alembic migrations.
+
+### C) Faculty dashboard (React)
+
+```bash
+cd faculty-dashboard
 npm install
 npm run dev
 ```
 
-Student Kiosk:
+Dashboard:
+- http://localhost:5173
+
+The Vite dev server proxies `/api` to `http://127.0.0.1:8000` (see `faculty-dashboard/vite.config.ts`).
+
+---
+
+## 6. Run tests
+
 ```bash
-cd apps/student-kiosk
-npm install
-npm run dev
+cd backend
+source .venv/bin/activate
+pytest -q
+```
+
+### Phase 1 test result (executed)
+- `4 passed, 1 warning` (pytest)
+- Tests cover:
+  - `GET /api/health` returns OK and DB connected
+  - health response includes lab id
+  - config parsing/defaults
+
+---
+
+## 7. API (Phase 1)
+
+### Health
+- `GET /api/health` — returns service status, environment, lab id, SQLite DB connectivity.
+
+Example response:
+```json
+{
+  "status": "ok",
+  "service": "unilab-access-api",
+  "environment": "development",
+  "lab_id": "lab-01",
+  "database": { "connected": true, "engine": "sqlite" }
+}
 ```
 
 ---
 
-## 7. Environment variables (backend)
+## 8. Configuration
 
-See `.env.example`. Key variables:
+Backend config is loaded from environment variables / `.env` (see `backend/.env.example`):
 
-- `LAB_ID`, `LAB_NAME` - lab identity
-- `API_HOST`, `API_PORT` - API bind
-- `CORS_ORIGIN` - comma-separated allowed origins
-- `MONGODB_URI` - MongoDB connection
-- `JWT_SECRET` - JWT signing secret (required, strong)
-- `AUTH_COOKIE_NAME`, `AUTH_SESSION_HOURS`
-- `SEED_ADMIN_IDENTITY`, `SEED_ADMIN_PASSWORD`
-- `TRUST_DEVICE_CERT_HEADER`, `DEVICE_CERT_HEADER` - mTLS fingerprint trust (behind reverse proxy)
-- `SYNC_WORKER_ENABLED`, `SYNC_INTERVAL_MS`, `SYNC_PEER_TOKEN` - LAN sync worker
-- `MONGO_TRANSACTIONS` - set `true` when using replica set
+- `APP_NAME`, `APP_ENV`
+- `LAB_ID`, `LAB_NAME`
+- `API_HOST`, `API_PORT`
+- `DATABASE_URL` (SQLite)
+- `SECRET_KEY` (change in production)
+- `ACCESS_TOKEN_EXPIRE_MINUTES`
+- `CORS_ORIGINS`
+- `BACKUP_DIR`
+- `HEARTBEAT_TIMEOUT_SECONDS`
 
----
-
-## 8. Core workflows
-
-### A) One-time device enrollment
-1. Super Admin logs into Lab Console.
-2. Super Admin creates an enrollment code for a lab.
-3. Student Kiosk app submits enrollment request (lab ID, hostname, device ID, enrollment code).
-4. Super Admin approves/rejects request in Lab Console.
-5. On approval, device/computer record is created/linked. Device receives permanent identity.
-
-### B) Permanent PC assignment (academic year)
-1. Admin/faculty creates academic year.
-2. Admin/faculty selects a PC in the grid and assigns a student.
-3. Backend enforces conflict checks (one active assignment per student/computer/academic year).
-
-### C) Temporary one-session replacement
-1. Create a practical session.
-2. Select replacement PC and assign temporary mapping for that session only.
-3. Original permanent assignment remains unchanged.
-
-### D) PC condition report
-- Lab Console export button opens report endpoint (`/api/labs/:labId/computers/condition?format=html`)
-- Also supports `json` and `csv`.
+Do not hardcode credentials or fixed server IPs in source.
 
 ---
 
-## 9. Device auth and mTLS (production)
+## 9. Security principles (baked in from start)
 
-### Current supported modes
-- **TOKEN_HASH** (bootstrap/dev fallback): device uses enrollment/device token hash.
-- **MTLS_CERT** (production target): reverse proxy validates client cert and forwards fingerprint; backend verifies fingerprint.
-
-### Production mTLS flow (recommended)
-1. Approve device enrollment.
-2. Issue per-device cert/key from KARE IT CA.
-3. Store private key securely on Windows (cert store / DPAPI-protected).
-4. Register cert fingerprint in backend:
-   - `POST /api/device-enrollment/devices/:computerId/cert`
-5. Configure reverse proxy to require client cert and forward fingerprint header.
-6. Set:
-   - `TRUST_DEVICE_CERT_HEADER=true`
-   - `DEVICE_CERT_HEADER=x-client-cert-sha256` (or your proxy header)
-7. Revoke with:
-   - `POST /api/device-enrollment/devices/:computerId/revoke-cert`
-
-Template: `deployment/windows/certs/provision-device-cert.ps1`
+- SQLite DB is local to faculty computer; student clients must never access DB file directly.
+- Backend will enforce auth/RBAC (not frontend-only).
+- Password hashing will use Argon2id (dependency included; auth module in Phase 2).
+- No plaintext passwords.
+- No secrets/private keys in source.
+- Audit logging table/model foundation included.
+- LAN-only/offline design; HTTPS/local cert setup documented in later phase.
 
 ---
 
-## 10. LAN sync (lab-to-lab) foundation
+## 10. Development phases (roadmap)
 
-- Outbox/inbox models and event ingestion are implemented.
-- Worker: `apps/api/src/services/sync-worker.ts`
-- Enable with:
-  - `SYNC_WORKER_ENABLED=true`
-  - `SYNC_INTERVAL_MS=15000`
-  - `SYNC_PEER_TOKEN=...`
-- Register peers in `lab_peers` collection.
-- Worker retries with backoff and marks dead events after max attempts.
-- Event ingest is idempotent (duplicate-safe).
-
----
-
-## 11. Windows deployment (no Docker)
-
-See:
-- `deployment/windows/README.md`
-- `deployment/windows/PRODUCTION-CHECKLIST.md`
-- `deployment/windows/build-local.ps1`
-- `deployment/windows/setup-mongo-replica.ps1`
-- `deployment/windows/backup-mongodb.ps1`
-
-### Typical deployment
-- **Lab server PC:** Node.js + MongoDB + API service (local LAN)
-- **Faculty/Admin PC:** install Lab Console (`.exe`)
-- **Student PCs:** install Student Kiosk (`.exe`)
-
-### Build installers
-- GitHub Actions workflow: `.github/workflows/build-windows-installers.yml`
-- Local Windows build: `deployment/windows/build-local.ps1`
+- **Phase 1 — Foundation** ✅ (this commit)
+- **Phase 2 — Authentication and Academic Management**
+- **Phase 3 — Student Management**
+- **Phase 4 — Computer Enrollment**
+- **Phase 5 — Monitoring**
+- **Phase 6 — Practical Sessions**
+- **Phase 7 — PC Allocation**
+- **Phase 8 — Attendance**
+- **Phase 9 — Examination Mode**
+- **Phase 10 — Maintenance and Reports**
+- **Phase 11 — Security and Recovery**
+- **Phase 12 — Windows Deployment**
 
 ---
 
-## 12. Landing page / Netlify
+## 11. Known limitations (current)
 
-`apps/landing/` is static and deploy-ready.
-
-- Server-side Basic Auth via Netlify Edge Function (`apps/landing/netlify/edge-functions/basic-auth.js`)
-- Configure Netlify env vars:
-  - `LANDING_USER`
-  - `LANDING_PASSWORD`
-- Deploy `apps/landing` as site base directory.
-
-This is for download access control. Real system security is still enforced by backend + device enrollment + Windows policy.
+- Only Phase 1 foundation is implemented.
+- Dashboard shows real health status but no operational modules yet.
+- Auth/RBAC is not implemented yet (Phase 2).
+- Alembic migration exists but only initial foundation tables.
+- Student client is a skeleton only.
+- Windows packaging/startup scripts are not implemented yet.
 
 ---
 
-## 13. Windows kiosk enforcement (important)
+## 12. Next step
 
-A browser/app alone cannot fully prevent OS-level actions. For real student kiosk lockdown, use IT-approved Windows controls:
-- Assigned Access / Shell Launcher (Windows edition dependent)
-- Tauri fullscreen kiosk build
-- Policy restrictions (Task Manager/lock/sign-out as approved)
-- Auto-start tasks/services
-- Browser/Edge policies if browser mode is used
-
-Scripts/templates are in `windows-management/` and must be tested on real lab PCs by IT.
-
----
-
-## 14. Testing
-
-Run API tests:
-```bash
-npm run test
-```
-
-Current tests include state validation tests and a skipped-by-default Mongo integration/concurrency test:
-- `apps/api/tests/integration-allocation-concurrency.test.ts` (runs when `MONGODB_URI_TEST` is set)
-
----
-
-## 15. Known limitations / production notes
-
-- Actual Windows installer builds require Windows runners/machines (GitHub Actions workflow provided).
-- Real mTLS requires certificate issuance and trusted proxy configuration on deployment network.
-- Mongo transactions require replica set (`MONGO_TRANSACTIONS=true` recommended).
-- Kiosk lockdown must be validated on real Windows lab PCs with IT policy.
-- This repo includes installer binaries in `apps/landing/downloads/` for convenience; for production you may prefer GitHub Releases or a secured artifact store.
-
----
-
-## 16. Safety / operational notes
-
-- Do **not** expose MongoDB directly to student PCs.
-- Do **not** hardcode secrets in frontend code.
-- Rotate any tokens/credentials that were shared in chat/logs.
-- Use HTTPS on LAN (local CA) for production.
-- Keep backups and test restore (`deployment/windows/backup-mongodb.ps1`).
-
----
-
-## 17. License / ownership
-
-Internal university project (Kalasalingam University). Add your official license/policy notice here if required.
+Proceed to **Phase 2 — Authentication and Academic Management** (only after Phase 1 is accepted): roles/permissions, admin/faculty login, departments/classes/sections/years/semesters/subjects/practicals/faculty assignments/timetable.

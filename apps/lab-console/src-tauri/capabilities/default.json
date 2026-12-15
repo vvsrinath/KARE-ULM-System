@@ -1,8 +1,0 @@
-{
-  "identifier": "default",
-  "description": "Default capability for the lab console app",
-  "windows": ["main"],
-  "permissions": [
-    "core:default"
-  ]
-}

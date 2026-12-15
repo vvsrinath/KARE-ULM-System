@@ -1,0 +1,5 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #f5f8ff; color: #12203a; }

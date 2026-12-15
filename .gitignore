@@ -1,14 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.deps/
+.pytest_cache/
+.mypy_cache/
+
+# Env / local DB
+.env
+*.db
+*.db-shm
+*.db-wal
+backups/
+
+# Node
 node_modules/
 dist/
-coverage/
-.env
-.env.*
-!.env.example
-*.log
-.DS_Store
-deployment/certificates/*.key
-deployment/certificates/*.pem
-
-# build info
 *.tsbuildinfo
-.vite/
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/
