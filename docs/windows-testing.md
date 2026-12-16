@@ -6,6 +6,11 @@ Windows. You have three options — the first needs no Windows PC at all.
 
 ## Option A (recommended): GitHub Actions — automatic Windows testing
 
+> **Verified:** workflow run #6 (commit `cd0a118`) completed **successfully** —
+> PowerShell parsing, backend + student tests on Windows, dashboard build,
+> faculty exe build + live smoke test, student exe build and Inno Setup
+> installer compile all passed, with both exes uploaded as artifacts.
+
 The repository contains `.github/workflows/windows-build.yml`. Every push to
 `main` (and every manual run) makes GitHub run a real **Windows** machine:
 
