@@ -18,7 +18,7 @@ for suffix in ("", "-shm", "-wal"):
     if stale.exists():
         stale.unlink()
 
-os.environ.setdefault("DATABASE_URL", f"sqlite:///{TEST_DB}")
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{TEST_DB.as_posix()}")
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("BACKUP_DIR", str(BACKEND_DIR / "test_backups"))
 

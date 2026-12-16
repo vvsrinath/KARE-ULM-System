@@ -10,9 +10,13 @@ display.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-IST = ZoneInfo("Asia/Kolkata")
+try:
+    IST = ZoneInfo("Asia/Kolkata")
+except ZoneInfoNotFoundError:  # Windows without the tzdata package
+    # India Standard Time has no daylight saving: fixed UTC+05:30 is exact.
+    IST = timezone(timedelta(hours=5, minutes=30), "IST")
 IST_OFFSET = timedelta(hours=5, minutes=30)
 
 
