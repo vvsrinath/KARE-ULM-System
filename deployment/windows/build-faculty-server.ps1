@@ -63,15 +63,18 @@ if (-not (Test-Path $LogoPath)) {
 }
 $IconPath = Join-Path $WorkDir "kare-logo.ico"
 if (Test-Path $LogoPath) {
-    $IconScript = @"
+    $IconScriptPath = Join-Path $WorkDir "make_faculty_icon.py"
+    @'
+import sys
 from PIL import Image
-im = Image.open(r"$LogoPath").convert("RGBA")
+im = Image.open(sys.argv[1]).convert("RGBA")
 size = max(im.size)
 canvas = Image.new("RGBA", (size, size), (255, 255, 255, 0))
 canvas.paste(im, ((size - im.width) // 2, (size - im.height) // 2))
-canvas.save(r"$IconPath", format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-"@
-    & $Python -c $IconScript
+canvas.save(sys.argv[2], format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+'@ | Set-Content -Path $IconScriptPath -Encoding UTF8
+    & $Python $IconScriptPath $LogoPath $IconPath
+    if ($LASTEXITCODE -ne 0) { throw "Faculty icon generation failed" }
 }
 
 # Stage the env template with this semester build's identity stamped in.
