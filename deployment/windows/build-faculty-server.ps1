@@ -134,11 +134,16 @@ Write-Host "Built standalone faculty server: $OutputDir\$ExeName.exe"
 if (Test-Path $Iss) {
     $Inno = Get-Command iscc.exe -ErrorAction SilentlyContinue
     if ($Inno) {
+        $PrevEAP = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
         if ($BuildId) {
             & $Inno.Source "/DMyBuildId=$BuildId" $Iss
         } else {
             & $Inno.Source $Iss
         }
+        $InnoExit = $LASTEXITCODE
+        $ErrorActionPreference = $PrevEAP
+        if ($InnoExit -ne 0) { throw "Inno Setup faculty installer failed with exit code $InnoExit" }
         Write-Host "Faculty installer created in deployment\windows\output"
     } else {
         Write-Host "Inno Setup iscc.exe not found. Build kare-ulm-faculty.iss with Inno Setup when available."

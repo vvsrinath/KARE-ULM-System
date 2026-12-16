@@ -50,6 +50,7 @@ $ErrorActionPreference = 'Continue'
     --onefile `
     --windowed `
     --name "$ExeName" `
+    --distpath "$DistDir" `
     --icon "$IconPath" `
     --add-data "$LogoPath;student_client/ui/assets" `
     --collect-all PySide6 `
@@ -65,7 +66,12 @@ $Iss = Join-Path $PSScriptRoot "installer\kare-ulm-student.iss"
 if (Test-Path $Iss) {
     $Inno = Get-Command iscc.exe -ErrorAction SilentlyContinue
     if ($Inno) {
+        $PrevEAP = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
         & $Inno.Source $Iss
+        $InnoExit = $LASTEXITCODE
+        $ErrorActionPreference = $PrevEAP
+        if ($InnoExit -ne 0) { throw "Inno Setup student installer failed with exit code $InnoExit" }
         Write-Host "Installer created in deployment\windows\output"
     } else {
         Write-Host "Inno Setup iscc.exe not found. Build kare-ulm-student.iss with Inno Setup when available."
