@@ -27,7 +27,7 @@ def test_client_config_exposes_branding_and_flags(client):
     assert "Kalasalingam Academy" in body["institution"]
     assert "University Lab Monitoring and Management System" in body["system_name"]
     assert body["features"]["device_enrollment"] is True
-    assert body["features"]["attendance"] is False
+    assert body["features"]["attendance"] is True
     assert "enrollment_code" not in body
 
 

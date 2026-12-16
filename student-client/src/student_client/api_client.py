@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -97,3 +98,19 @@ class ClientApi:
 
     def heartbeat(self, device_id: str) -> dict[str, Any]:
         return self._request("POST", f"/api/client/devices/{device_id}/heartbeat")
+
+    def me_session(self, device_id: str) -> dict[str, Any]:
+        return self._request("GET", f"/api/client/me/session?device_id={quote(device_id)}")
+
+    def mark_attendance(
+        self,
+        *,
+        device_id: str,
+        session_id: int,
+        status: str = "present",
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            "/api/client/attendance",
+            json={"device_id": device_id, "session_id": session_id, "status": status},
+        )

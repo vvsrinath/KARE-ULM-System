@@ -1,0 +1,209 @@
+"""Report generation services (CSV, PDF, XLSX)."""
+
+from __future__ import annotations
+
+import csv
+import io
+from datetime import datetime, timezone
+
+from sqlalchemy.orm import Session
+
+from app.core.branding import FULL_NAME, SHORT_NAME
+from app.models.academic import Student
+from app.models.device import StudentDevice
+from app.models.operations import AttendanceEvent, Computer, PracticalSession
+
+
+ATTENDANCE_HEADERS = [
+    "attendance_id",
+    "session_id",
+    "session_title",
+    "student_id",
+    "register_no",
+    "student_name",
+    "computer_id",
+    "device_id",
+    "status",
+    "source",
+    "marked_at",
+    "notes",
+]
+
+
+def _attendance_rows(db: Session, session_id: int | None = None) -> list[dict[str, str]]:
+    query = (
+        db.query(AttendanceEvent, PracticalSession, Student)
+        .outerjoin(PracticalSession, PracticalSession.id == AttendanceEvent.session_id)
+        .outerjoin(Student, Student.id == AttendanceEvent.student_id)
+    )
+    if session_id is not None:
+        query = query.filter(AttendanceEvent.session_id == session_id)
+    records = query.order_by(AttendanceEvent.id.asc()).all()
+    rows: list[dict[str, str]] = []
+    for event, session, student in records:
+        rows.append(
+            {
+                "attendance_id": str(event.id),
+                "session_id": str(event.session_id),
+                "session_title": session.title if session else "",
+                "student_id": str(event.student_id),
+                "register_no": student.register_no if student else "",
+                "student_name": student.full_name if student else "",
+                "computer_id": "" if event.computer_id is None else str(event.computer_id),
+                "device_id": event.device_id or "",
+                "status": event.status,
+                "source": event.source,
+                "marked_at": event.marked_at.isoformat() if event.marked_at else "",
+                "notes": event.notes or "",
+            }
+        )
+    return rows
+
+
+def attendance_csv(db: Session, *, session_id: int | None = None) -> bytes:
+    rows = _attendance_rows(db, session_id)
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=ATTENDANCE_HEADERS)
+    writer.writeheader()
+    writer.writerows(rows)
+    return buffer.getvalue().encode("utf-8")
+
+
+def attendance_pdf(db: Session, *, session_id: int | None = None) -> bytes:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    rows = _attendance_rows(db, session_id)
+    styles = getSampleStyleSheet()
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        leftMargin=12 * mm,
+        rightMargin=12 * mm,
+        topMargin=12 * mm,
+        bottomMargin=12 * mm,
+        title="KARE ULM Attendance Report",
+        author=SHORT_NAME,
+    )
+
+    story = [
+        Paragraph(FULL_NAME, styles["Title"]),
+        Paragraph("Attendance Report", styles["Heading2"]),
+        Paragraph(
+            f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
+            + (f" | Session ID: {session_id}" if session_id is not None else " | All sessions"),
+            styles["Normal"],
+        ),
+        Spacer(1, 6 * mm),
+    ]
+
+    headers = ["Session", "Student", "Register No", "Computer", "Status", "Source", "Marked At"]
+    table_data = [headers]
+    for row in rows:
+        table_data.append(
+            [
+                row["session_id"] or "-",
+                (row["student_name"] or row["student_id"])[:36],
+                row["register_no"] or "-",
+                row["computer_id"] or "-",
+                row["status"],
+                row["source"],
+                row["marked_at"][:19].replace("T", " ") if row["marked_at"] else "-",
+            ]
+        )
+    if len(table_data) == 1:
+        table_data.append(["No attendance records", "", "", "", "", "", ""])
+
+    table = Table(table_data, repeatRows=1)
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f2f66")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 8),
+                ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#cbd5e1")),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]
+        )
+    )
+    story.append(table)
+    story.append(Spacer(1, 4 * mm))
+    story.append(Paragraph(f"{len(rows)} attendance record(s). Offline report generated by {SHORT_NAME}.", styles["Normal"]))
+    doc.build(story)
+    return buffer.getvalue()
+
+
+def devices_xlsx(db: Session) -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+
+    wb = Workbook()
+    header_fill = PatternFill("solid", fgColor="0F2F66")
+    header_font = Font(color="FFFFFF", bold=True)
+
+    ws = wb.active
+    ws.title = "Devices"
+    headers = [
+        "device_id",
+        "device_name",
+        "os_info",
+        "app_version",
+        "lab_id",
+        "status",
+        "enrolled_at",
+        "last_seen_at",
+    ]
+    ws.append(headers)
+    devices = db.query(StudentDevice).order_by(StudentDevice.id.asc()).all()
+    for device in devices:
+        ws.append(
+            [
+                device.device_id,
+                device.device_name,
+                device.os_info or "",
+                device.app_version or "",
+                device.lab_id,
+                device.status,
+                device.enrolled_at.isoformat() if device.enrolled_at else "",
+                device.last_seen_at.isoformat() if device.last_seen_at else "",
+            ]
+        )
+
+    ws2 = wb.create_sheet("Computers")
+    computers_headers = ["id", "lab_id", "name", "hostname", "ip_address", "status", "specs", "is_active"]
+    ws2.append(computers_headers)
+    for computer in db.query(Computer).order_by(Computer.id.asc()).all():
+        ws2.append(
+            [
+                computer.id,
+                computer.lab_id,
+                computer.name,
+                computer.hostname or "",
+                computer.ip_address or "",
+                computer.status,
+                computer.specs or "",
+                computer.is_active,
+            ]
+        )
+
+    for sheet in (ws, ws2):
+        for cell in sheet[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+        for column in sheet.columns:
+            max_len = max((len(str(c.value)) if c.value is not None else 0) for c in column)
+            sheet.column_dimensions[column[0].column_letter].width = min(max(12, max_len + 2), 60)
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()

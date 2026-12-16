@@ -6,7 +6,7 @@ Short name: **KARE ULM**.
 
 The student client is a PySide6 desktop application installed on each student PC. It talks only to the local faculty computer's FastAPI backend over the lab LAN. It never opens the SQLite database directly.
 
-> **Status:** Phase 4 foundation implemented — first-run server setup, KARE branding, real backend health/config check, stable device ID, enrollment, heartbeat, config persistence, CLI checks, tests, and Windows packaging scripts. Sessions, PC allocation, attendance, and examination mode are still planned and are clearly marked as unavailable in the UI.
+> **Status:** Implemented in source — first-run server setup, KARE branding, real backend health/config check, stable device ID, enrollment, heartbeat, config persistence, CLI checks, current session/allocation display, and "Mark attendance" for an active session where faculty have allocated this PC. **Examination Mode is not enabled in the student client** (`examination_mode: false`). Windows installers are built from the included Windows scripts (not prebuilt in this repo).
 
 ---
 
@@ -30,15 +30,18 @@ You do **not** need Python installed if you use the installer.
 
 You can close and reopen the app any time; the server and device ID are remembered.
 
-### What the installed client does now
+### Using the student client
 
-- Shows the KARE logo and official KARE/KLU/ULM name.
-- Checks the real backend `/api/health` and `/api/client/config` endpoints.
-- Stores a stable local device ID.
-- Enrolls the PC through the backend API (never direct database access).
-- Sends a heartbeat after enrollment.
-- Reports connection/enrollment status honestly.
-- Marks sessions, allocation, attendance, and exam mode as planned, not finished.
+- **Refresh status** re-checks connection, enrollment, and the current lab session.
+- When faculty start a session and enroll/allocate you, the client shows:
+  - **Session:** active session title and status,
+  - **Allocated PC:** the computer assigned to you,
+  - **Attendance:** `Not marked` or the recorded status.
+- If an active session and allocation exist, **Mark attendance** becomes available. Click it to record your presence. The backend validates the active session, approved device, and your allocation; the attendance status then refreshes.
+- If the device is **Revoked**, enrollment/attendance requests are rejected. Contact lab faculty to have the device approved again.
+- **Change server** updates the faculty server address (for example when the faculty PC changes IP).
+- **Open config folder** opens the folder containing the local client config file.
+- **Examination Mode** is not available in the student client. Exam seating/attendance is managed on the faculty dashboard.
 
 ---
 
@@ -67,6 +70,8 @@ The script will:
 Give the setup `.exe` to the lab PCs. End users do not need Python.
 
 If Inno Setup is not installed, the standalone `.exe` still works: copy it to a folder on the student PC and create a desktop shortcut manually.
+
+The Windows `.exe` cannot be cross-built on Linux; build it on Windows.
 
 ---
 
@@ -145,13 +150,17 @@ Environment overrides:
 
 | Problem | Fix |
 | --- | --- |
-| `Connection failed: Cannot reach ...` | Check the student PC is on the same LAN, the faculty computer is running the backend, and the host/port are correct. Use **Change server**. |
+| `Connection failed: Cannot reach ...` | Check the student PC is on the same LAN, the faculty server computer is running, and the host/port are correct. On the faculty PC, confirm Windows Firewall allows inbound TCP `8000`. Use **Change server** if the faculty IP changed. |
 | `Connection failed: HTTP 401` with enrollment | The enrollment code is wrong. Ask the lab faculty for the current code. |
+| Enrollment fails with `HTTP 403` / device not approved | The device was revoked or not yet approved. Ask lab faculty to approve it in **Computer Management → Student Device Approvals**. |
 | `Enrollment: Revoked` | Contact lab faculty; the device was revoked on the server. |
+| `Mark attendance` is disabled | There must be an active session with an allocation for this PC and attendance not already marked. Ask faculty to start the session and allocate your PC. |
+| Attendance fails with `HTTP 409` | The session ended, no allocation could be matched to this device, or faculty must mark your attendance manually. |
 | App window opens but says `Not configured` | Click **Change server**, test, and save. |
 | Windows SmartScreen warning | The app is locally built and unsigned. Install the trusted installer supplied by your lab, or ask IT to sign it. |
 | Antivirus quarantines the `.exe` | PyInstaller one-file apps are sometimes flagged. Whitelist the lab-supplied file after verifying its source. |
 | Config appears lost | Click **Open config folder** in the app to inspect the JSON file. |
+| Dashboard/faculty server unreachable from student PC | On the faculty server, check it is listening on `0.0.0.0` (not only `127.0.0.1`), the firewall rule exists for TCP `8000`, and both PCs are on the same LAN. |
 
 ---
 
@@ -168,7 +177,7 @@ On headless Linux:
 QT_QPA_PLATFORM=offscreen PYTHONPATH=src:.deps .deps/bin/pytest -q
 ```
 
-Current result: **12 passed** (config, device identity, API client, UI smoke).
+Current result: **14 passed** (config, device identity, API client including session/attendance, UI smoke including session/allocation/attendance rendering).
 
 ---
 
@@ -176,5 +185,6 @@ Current result: **12 passed** (config, device identity, API client, UI smoke).
 
 - No student personal data is stored by the client.
 - Device ID is a random stable identifier created on first run.
+- Enrollment codes are sent only during enrollment and are never saved.
 - All meaningful data stays on the lab's local backend.
 - No cloud service, internet account, or external API is used.

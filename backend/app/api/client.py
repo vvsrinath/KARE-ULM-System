@@ -30,5 +30,17 @@ def get_device_status(device_id: str, db: Session = Depends(get_db)) -> DeviceSt
 
 
 @router.post("/devices/{device_id}/heartbeat", response_model=HeartbeatResponse)
-def record_heartbeat(device_id: str, db: Session = Depends(get_db)) -> HeartbeatResponse:
-    return device_service.record_heartbeat(db, device_id)
+async def record_heartbeat(device_id: str, db: Session = Depends(get_db)) -> HeartbeatResponse:
+    result = device_service.record_heartbeat(db, device_id)
+    from app.monitoring.manager import notify_device_update
+
+    try:
+        await notify_device_update(
+            device_id=result.device_id,
+            status=result.status,
+            last_seen_at=result.server_time.isoformat(),
+        )
+    except Exception:
+        # Live notifications are best-effort; heartbeat recording already succeeded.
+        pass
+    return result

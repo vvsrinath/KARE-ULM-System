@@ -1,0 +1,117 @@
+$ErrorActionPreference = "Stop"
+
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$BackendDir = Join-Path $RepoRoot "backend"
+$DashboardDir = Join-Path $RepoRoot "faculty-dashboard"
+$FacultyDir = Join-Path $PSScriptRoot "faculty"
+$OutputDir = Join-Path $PSScriptRoot "output"
+$WorkDir = Join-Path $FacultyDir "build"
+$VenvDir = Join-Path $FacultyDir ".venv"
+$Python = Join-Path $VenvDir "Scripts\python.exe"
+$Launcher = Join-Path $FacultyDir "server_launcher.py"
+$EnvTemplate = Join-Path $FacultyDir "faculty-server.env.example"
+$Bootstrap = Join-Path $BackendDir "bootstrap_admin.py"
+$ExeName = "KARE ULM Faculty Server"
+$Iss = Join-Path $PSScriptRoot "installer\kare-ulm-faculty.iss"
+
+Write-Host "Building $ExeName from $RepoRoot"
+
+if (-not (Test-Path $Bootstrap)) {
+    throw "backend\bootstrap_admin.py is missing. Update the backend before building the faculty installer."
+}
+
+if (-not (Test-Path $Python)) {
+    Write-Host "Creating virtual environment..."
+    python -m venv $VenvDir
+}
+
+& $Python -m pip install --upgrade pip
+& $Python -m pip install -r (Join-Path $BackendDir "requirements.txt") pyinstaller Pillow
+
+Write-Host "Building faculty dashboard..."
+Push-Location $DashboardDir
+try {
+    if (Test-Path (Join-Path $DashboardDir "package-lock.json")) {
+        npm ci
+    } else {
+        npm install
+    }
+    npm run build
+} finally {
+    Pop-Location
+}
+
+$DashboardDist = Join-Path $DashboardDir "dist"
+if (-not (Test-Path (Join-Path $DashboardDist "index.html"))) {
+    throw "Dashboard build did not produce dist\index.html"
+}
+
+if (-not (Test-Path $WorkDir)) {
+    New-Item -ItemType Directory -Path $WorkDir | Out-Null
+}
+if (-not (Test-Path $OutputDir)) {
+    New-Item -ItemType Directory -Path $OutputDir | Out-Null
+}
+
+$LogoPath = Join-Path $DashboardDir "public\kare-logo.png"
+if (-not (Test-Path $LogoPath)) {
+    $LogoPath = Join-Path $RepoRoot "student-client\src\student_client\ui\assets\kare-logo.png"
+}
+$IconPath = Join-Path $WorkDir "kare-logo.ico"
+if (Test-Path $LogoPath) {
+    $IconScript = @"
+from PIL import Image
+im = Image.open(r"$LogoPath").convert("RGBA")
+size = max(im.size)
+canvas = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+canvas.paste(im, ((size - im.width) // 2, (size - im.height) // 2))
+canvas.save(r"$IconPath", format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+"@
+    & $Python -c $IconScript
+}
+
+$PyInstallerArgs = @(
+    "--noconfirm",
+    "--clean",
+    "--onefile",
+    "--console",
+    "--name", $ExeName,
+    "--distpath", $OutputDir,
+    "--workpath", $WorkDir,
+    "--specpath", $WorkDir,
+    "--paths", $BackendDir,
+    "--add-data", "$DashboardDist;kare_ulm_dashboard",
+    "--add-data", "$EnvTemplate;.",
+    "--add-data", "$Bootstrap;.",
+    "--add-data", "$(Join-Path $BackendDir 'alembic.ini');.",
+    "--add-data", "$(Join-Path $BackendDir 'migrations');migrations",
+    "--hidden-import", "app.main",
+    "--hidden-import", "app.core.config",
+    "--hidden-import", "bootstrap_admin",
+    "--hidden-import", "uvicorn.logging",
+    "--hidden-import", "uvicorn.loops.auto",
+    "--hidden-import", "uvicorn.protocols.http.auto",
+    "--hidden-import", "uvicorn.protocols.websockets.auto",
+    "--hidden-import", "sqlalchemy.dialects.sqlite",
+    "--hidden-import", "alembic",
+    "--hidden-import", "openpyxl",
+    "--hidden-import", "reportlab",
+    $Launcher
+)
+if (Test-Path $IconPath) {
+    $PyInstallerArgs = @("--icon", $IconPath) + $PyInstallerArgs
+}
+
+& $Python -m PyInstaller @PyInstallerArgs
+
+Write-Host "Built standalone faculty server: $OutputDir\$ExeName.exe"
+
+if (Test-Path $Iss) {
+    $Inno = Get-Command iscc.exe -ErrorAction SilentlyContinue
+    if ($Inno) {
+        & $Inno.Source $Iss
+        Write-Host "Faculty installer created in deployment\windows\output"
+    } else {
+        Write-Host "Inno Setup iscc.exe not found. Build kare-ulm-faculty.iss with Inno Setup when available."
+    }
+}

@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./kare_ulm.db"
     secret_key: str = "change-this-in-production-use-a-long-random-secret"
     access_token_expire_minutes: int = 480
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     backup_dir: str = "./backups"
     heartbeat_timeout_seconds: int = 45
 

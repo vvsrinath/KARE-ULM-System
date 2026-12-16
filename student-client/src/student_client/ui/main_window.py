@@ -52,6 +52,7 @@ class MainWindow(QMainWindow):
         self.config_file = config_file
         self.config: ClientConfig = load_config(config_file)
         self.enrollment_status = "unknown"
+        self.current_session_id: int | None = None
 
         self.setMinimumWidth(720)
         self.setWindowTitle(window_title(self.config.lab_id or None))
@@ -103,11 +104,17 @@ class MainWindow(QMainWindow):
         self.device_label = QLabel(self.config.device_id)
         self.device_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.enrollment_label = QLabel("Unknown")
+        self.session_label = QLabel("No active session")
+        self.allocation_label = QLabel("-")
+        self.attendance_label = QLabel("-")
         form.addRow("Connection", self.connection_label)
         form.addRow("Server", self.server_label)
         form.addRow("Lab", self.lab_label)
         form.addRow("This PC", self.device_label)
         form.addRow("Enrollment", self.enrollment_label)
+        form.addRow("Session", self.session_label)
+        form.addRow("Allocated PC", self.allocation_label)
+        form.addRow("Attendance", self.attendance_label)
         root.addWidget(status_group)
 
         enroll_group = QGroupBox("Enroll this PC")
@@ -117,8 +124,12 @@ class MainWindow(QMainWindow):
         self.code_edit.setEchoMode(QLineEdit.Password)
         self.enroll_button = QPushButton("Enroll / refresh")
         self.enroll_button.clicked.connect(self.enroll)
+        self.attendance_button = QPushButton("Mark attendance")
+        self.attendance_button.clicked.connect(self.mark_attendance)
+        self.attendance_button.setEnabled(False)
         enroll_row.addWidget(self.code_edit, 1)
         enroll_row.addWidget(self.enroll_button)
+        enroll_row.addWidget(self.attendance_button)
         root.addWidget(enroll_group)
 
         actions = QHBoxLayout()
@@ -135,8 +146,9 @@ class MainWindow(QMainWindow):
         root.addLayout(actions)
 
         note = QLabel(
-            "This client verifies the local lab server and enrolls this PC. "
-            "Sessions, allocation, attendance and examination mode are planned and not enabled yet."
+            "This client verifies the local lab server, enrolls this PC, shows the current session "
+            "and allocated PC, and can mark attendance when faculty have an active session. "
+            "Examination mode is not enabled in the student client yet."
         )
         note.setWordWrap(True)
         note.setStyleSheet("color:#92400e; background:#fffbeb; border:1px solid #fde68a; padding:8px;")
@@ -201,6 +213,13 @@ class MainWindow(QMainWindow):
                     self.enrollment_status = str(device.get("status") or "unknown")
                 except ApiError as exc:
                     self.enrollment_status = "not_enrolled" if "HTTP 404" in str(exc) else "unknown"
+
+                session_data: dict[str, object] = {}
+                if self.enrollment_status == "approved":
+                    try:
+                        session_data = api.me_session(self.config.device_id)
+                    except ApiError:
+                        session_data = {}
         except (ApiError, ConfigError) as exc:
             self._set_connection(f"Offline - {exc}", False)
             self.enrollment_status = "unknown"
@@ -216,8 +235,60 @@ class MainWindow(QMainWindow):
         self.lab_label.setText(str(lab_text))
         self.device_label.setText(self.config.device_id)
         self._render_enrollment()
+        self._render_session(session_data)
         self._update_title()
         self.statusBar().showMessage(f"Last checked {datetime.now():%H:%M:%S}")
+
+    def _render_session(self, data: dict[str, object]) -> None:
+        session = data.get("session")
+        allocation = data.get("allocation")
+        attendance = data.get("attendance")
+
+        self.current_session_id = None
+        if isinstance(session, dict):
+            try:
+                self.current_session_id = int(session.get("id"))
+            except (TypeError, ValueError):
+                self.current_session_id = None
+            exam = " (Exam)" if session.get("exam_mode") else ""
+            self.session_label.setText(f"{session.get('title', 'Session')} - {session.get('status', '?')}{exam}")
+        else:
+            self.session_label.setText("No active session")
+
+        if isinstance(allocation, dict):
+            self.allocation_label.setText(str(allocation.get("computer_name") or allocation.get("computer_id") or "-"))
+        else:
+            self.allocation_label.setText("-")
+
+        if isinstance(attendance, dict):
+            self.attendance_label.setText(str(attendance.get("status", "marked")).title())
+        else:
+            self.attendance_label.setText("Not marked")
+
+        self.attendance_button.setEnabled(
+            self.current_session_id is not None
+            and isinstance(allocation, dict)
+            and not isinstance(attendance, dict)
+        )
+
+    def mark_attendance(self) -> None:
+        if self.current_session_id is None:
+            QMessageBox.warning(self, SHORT_NAME, "There is no active session to mark.")
+            return
+        try:
+            with ClientApi(self.config.server_url) as api:
+                result = api.mark_attendance(
+                    device_id=self.config.device_id,
+                    session_id=self.current_session_id,
+                    status="present",
+                )
+        except (ApiError, ConfigError) as exc:
+            QMessageBox.warning(self, "Attendance failed", str(exc))
+            return
+
+        self.statusBar().showMessage(str(result.get("message") or "Attendance marked"))
+        QMessageBox.information(self, "Attendance marked", str(result.get("message") or "Attendance recorded."))
+        self.refresh_status()
 
     def enroll(self) -> None:
         if not self.config.is_configured:

@@ -1,41 +1,51 @@
 import { useEffect, useState } from 'react'
 import { Brand } from '../components/Brand'
 import { BRAND } from '../branding'
-
-type Health = {
-  status: string
-  service: string
-  software_name?: string
-  short_name?: string
-  institution?: string
-  former_institution?: string
-  system_name?: string
-  environment: string
-  lab_id: string
-  database: { connected: boolean; engine: string }
-}
+import { api } from '../services/api'
+import type { Health, MonitoringOverview } from '../types/api'
+import { ErrorBanner } from '../components/ErrorBanner'
+import { useAuth } from '../context/AuthContext'
 
 export function DashboardPage() {
+  const { user } = useAuth()
   const [health, setHealth] = useState<Health | null>(null)
-  const [error, setError] = useState<string>('')
+  const [healthError, setHealthError] = useState('')
+  const [overview, setOverview] = useState<MonitoringOverview | null>(null)
+  const [overviewError, setOverviewError] = useState('')
 
   useEffect(() => {
     fetch('/api/health')
       .then(async (r) => {
         if (!r.ok) throw new Error(`Health check failed (${r.status})`)
-        return r.json()
+        return r.json() as Promise<Health>
       })
       .then(setHealth)
-      .catch((e) => setError(e.message || 'Failed to load health status'))
+      .catch((e: unknown) => setHealthError(e instanceof Error ? e.message : 'Failed to load health status'))
   }, [])
+
+  useEffect(() => {
+    if (!user) return
+    api.get<MonitoringOverview>('/api/operations/monitoring/overview')
+      .then(setOverview)
+      .catch((e: unknown) => setOverviewError(e instanceof Error ? e.message : 'Failed to load monitoring overview'))
+  }, [user])
 
   const cards = [
     { label: 'Software', value: BRAND.shortName },
-    { label: 'Backend Status', value: health ? health.status.toUpperCase() : error ? 'UNAVAILABLE' : 'Loading...' },
+    { label: 'Backend Status', value: health ? health.status.toUpperCase() : healthError ? 'UNAVAILABLE' : 'Loading...' },
     { label: 'Database', value: health ? (health.database.connected ? 'Connected (SQLite)' : 'Disconnected') : '—' },
     { label: 'Lab ID', value: health?.lab_id ?? '—' },
     { label: 'Environment', value: health?.environment ?? '—' },
   ]
+
+  const overviewCards: { label: string; value: string | number }[] = overview ? [
+    { label: 'Total Computers', value: overview.total_computers ?? '—' },
+    { label: 'Online', value: overview.online ?? '—' },
+    { label: 'Offline', value: overview.offline ?? '—' },
+    { label: 'Active Sessions', value: overview.active_sessions ?? '—' },
+    { label: 'Active Allocations', value: overview.active_allocations ?? '—' },
+    { label: 'Pending Devices', value: overview.pending_devices ?? '—' },
+  ] : []
 
   return (
     <div className="space-y-6">
@@ -43,7 +53,7 @@ export function DashboardPage() {
 
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest text-brand-800">{BRAND.shortName}</p>
-        <h2 className="text-xl font-semibold text-slate-900 mt-1">Faculty Dashboard - Live System Health</h2>
+        <h2 className="text-xl font-semibold text-slate-900 mt-1">Faculty Dashboard</h2>
         <p className="text-xs text-slate-500 mt-1">{BRAND.fullName}</p>
       </div>
 
@@ -51,39 +61,53 @@ export function DashboardPage() {
         {cards.map((c) => (
           <div key={c.label} className="bg-white border border-slate-200 rounded-xl p-5">
             <p className="text-sm text-slate-500">{c.label}</p>
-            <p className="text-xl font-semibold mt-2 text-slate-900">{c.value}</p>
+            <p className="text-xl font-semibold mt-2 text-slate-900">{String(c.value)}</p>
           </div>
         ))}
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-lg font-semibold">Lab Monitoring Overview</h3>
+          <span className="text-xs text-slate-500">Source: /api/operations/monitoring/overview</span>
+        </div>
+        {overviewError && <div className="mt-3"><ErrorBanner message={overviewError} /></div>}
+        {!overview && !overviewError && <p className="mt-3 text-sm text-slate-500">Loading monitoring overview...</p>}
+        {overview && (
+          <div className="mt-4 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            {overviewCards.map((c) => (
+              <div key={c.label} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs text-slate-500">{c.label}</p>
+                <p className="text-2xl font-semibold text-slate-900 mt-1">{String(c.value)}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        {overview && overviewCards.length === 0 && (
+          <p className="mt-3 text-sm text-slate-500">Overview endpoint returned no known counters. Raw response shown below.</p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-6">
           <h3 className="text-lg font-semibold">System Status</h3>
-          {error && (
-            <p className="mt-3 text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 text-sm">{error}</p>
-          )}
+          {healthError && <div className="mt-3"><ErrorBanner message={healthError} /></div>}
           {health && (
             <pre className="mt-3 text-sm bg-slate-50 border border-slate-200 rounded-lg p-4 overflow-auto">
               {JSON.stringify(health, null, 2)}
             </pre>
           )}
-          {!health && !error && <p className="mt-3 text-slate-500 text-sm">Loading backend health...</p>}
+          {!health && !healthError && <p className="mt-3 text-slate-500 text-sm">Loading backend health...</p>}
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-6">
-          <h3 className="text-lg font-semibold">Phase 1 Foundation</h3>
-          <ul className="mt-3 space-y-2 text-sm text-slate-700 list-disc pl-5">
-            <li>FastAPI backend with health endpoint</li>
-            <li>SQLite + SQLAlchemy configured (WAL, foreign keys)</li>
-            <li>Alembic migrations initialized (initial foundation migration)</li>
-            <li>React + TypeScript + Vite + Tailwind dashboard shell</li>
-            <li>Official KARE / former KLU / ULM branding in UI, API, and docs</li>
-            <li>Installable student client foundation with enrollment/heartbeat API</li>
-            <li>Automated backend and student-client tests (pytest)</li>
-          </ul>
-          <p className="mt-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
-            Modules like students, sessions, attendance, monitoring, exams are not implemented yet. They will be built in
-            later phases.
-          </p>
+          <h3 className="text-lg font-semibold">Monitoring Payload</h3>
+          {overview && (
+            <pre className="mt-3 text-sm bg-slate-50 border border-slate-200 rounded-lg p-4 overflow-auto">
+              {JSON.stringify(overview, null, 2)}
+            </pre>
+          )}
+          {!overview && !overviewError && <p className="mt-3 text-slate-500 text-sm">Waiting for monitoring data...</p>}
+          {overviewError && <p className="mt-3 text-sm text-slate-500">Monitoring data is unavailable. The health status above is still real.</p>}
         </div>
       </div>
     </div>

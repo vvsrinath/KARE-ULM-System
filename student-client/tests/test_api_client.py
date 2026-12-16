@@ -1,3 +1,6 @@
+import json
+from urllib.parse import parse_qs
+
 import httpx
 import pytest
 
@@ -29,6 +32,32 @@ def _handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"device_id": "pc-test-device-0002", "status": "approved"})
     if path == "/api/client/devices/pc-test-device-0002/heartbeat":
         return httpx.Response(200, json={"device_id": "pc-test-device-0002", "status": "approved"})
+    if path == "/api/client/me/session":
+        query = request.url.query
+        if isinstance(query, bytes):
+            query = query.decode()
+        device_id = parse_qs(query).get("device_id", [""])[0]
+        assert device_id == "pc-test-device-0002"
+        return httpx.Response(
+            200,
+            json={
+                "device_id": device_id,
+                "session": {"id": 7, "title": "Lab 1", "status": "active", "exam_mode": False},
+                "allocation": {"id": 3, "computer_id": 2, "computer_name": "PC-02", "status": "active"},
+                "attendance": None,
+            },
+        )
+    if path == "/api/client/attendance":
+        payload = json.loads(request.read())
+        assert payload == {
+            "device_id": "pc-test-device-0002",
+            "session_id": 7,
+            "status": "present",
+        }
+        return httpx.Response(
+            200,
+            json={"id": 9, "status": "present", "message": "Attendance recorded"},
+        )
     return httpx.Response(404, json={"detail": "not found"})
 
 
@@ -49,6 +78,21 @@ def test_api_client_enroll_status_and_heartbeat(api):
     assert enrolled["status"] == "approved"
     assert api.device_status("pc-test-device-0002")["status"] == "approved"
     assert api.heartbeat("pc-test-device-0002")["status"] == "approved"
+
+
+def test_api_client_reads_session_and_marks_attendance(api):
+    session = api.me_session("pc-test-device-0002")
+    assert session["session"]["id"] == 7
+    assert session["allocation"]["computer_name"] == "PC-02"
+    assert session["attendance"] is None
+
+    attendance = api.mark_attendance(
+        device_id="pc-test-device-0002",
+        session_id=7,
+        status="present",
+    )
+    assert attendance["status"] == "present"
+    assert attendance["message"] == "Attendance recorded"
 
 
 def test_api_client_reports_http_errors(tmp_path):  # noqa: ARG001

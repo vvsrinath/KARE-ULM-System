@@ -31,9 +31,9 @@ def get_client_config() -> ClientConfigResponse:
         features={
             "health": True,
             "device_enrollment": True,
-            "sessions": False,
-            "pc_allocation": False,
-            "attendance": False,
+            "sessions": True,
+            "pc_allocation": True,
+            "attendance": True,
             "examination_mode": False,
         },
     )

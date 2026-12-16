@@ -1,56 +1,97 @@
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import type { ReactNode } from 'react'
 import { Brand } from './components/Brand'
 import { BRAND } from './branding'
+import { useAuth } from './context/AuthContext'
 import { DashboardPage } from './pages/DashboardPage'
+import { LoginPage } from './pages/LoginPage'
+import { SessionsPage } from './pages/SessionsPage'
+import { PCAllocationPage } from './pages/PCAllocationPage'
+import { AttendancePage } from './pages/AttendancePage'
+import { ExamModePage } from './pages/ExamModePage'
+import { MaintenancePage } from './pages/MaintenancePage'
+import { ReportsPage } from './pages/ReportsPage'
+import { AuditLogsPage } from './pages/AuditLogsPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { StudentsPage } from './pages/StudentsPage'
+import { FacultyPage } from './pages/FacultyPage'
+import { ComputerManagementPage } from './pages/ComputerManagementPage'
+import {
+  AcademicYearsPage,
+  ClassSectionsPage,
+  DepartmentsPage,
+  FacultyAssignmentsPage,
+  PracticalsPage,
+  SemestersPage,
+  SubjectsPage,
+  TimetablePage,
+} from './pages/AcademicPages'
 
-const nav = [
-  'Dashboard', 'Sessions', 'Students', 'Faculty', 'Classes & Sections',
-  'Subjects & Practicals', 'Semesters', 'Computer Management', 'PC Allocation',
-  'Attendance', 'Examination Mode', 'Maintenance', 'Reports', 'Audit Logs', 'Settings',
+type NavItem = { label: string; path: string; adminOnly?: boolean }
+
+const nav: NavItem[] = [
+  { label: 'Dashboard', path: '/' },
+  { label: 'Sessions', path: '/sessions' },
+  { label: 'PC Allocation', path: '/pc-allocation' },
+  { label: 'Attendance', path: '/attendance' },
+  { label: 'Examination Mode', path: '/examination-mode' },
+  { label: 'Students', path: '/students' },
+  { label: 'Faculty & Users', path: '/faculty-users', adminOnly: true },
+  { label: 'Departments', path: '/departments' },
+  { label: 'Academic Years', path: '/academic-years' },
+  { label: 'Semesters', path: '/semesters' },
+  { label: 'Classes & Sections', path: '/classes-sections' },
+  { label: 'Subjects', path: '/subjects' },
+  { label: 'Practicals', path: '/practicals' },
+  { label: 'Faculty Assignments', path: '/faculty-assignments' },
+  { label: 'Timetable', path: '/timetable' },
+  { label: 'Computer Management', path: '/computer-management' },
+  { label: 'Maintenance', path: '/maintenance' },
+  { label: 'Reports', path: '/reports' },
+  { label: 'Audit Logs', path: '/audit-logs', adminOnly: true },
+  { label: 'Settings & Backups', path: '/settings', adminOnly: true },
 ]
 
-function routePath(item: string): string {
-  return item === 'Dashboard' ? '/' : `/${item.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
-}
-
-function Placeholder({ title }: { title: string }) {
+function FullPageMessage({ title, detail }: { title: string; detail: string }) {
   return (
-    <div className="space-y-4">
-      <Brand variant="page" />
-      <div className="bg-white border border-slate-200 rounded-xl p-6">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand-800">{BRAND.shortName}</p>
-            <h2 className="text-xl font-semibold text-slate-900 mt-1">{title}</h2>
-          </div>
-          <span className="self-start rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-medium text-amber-800">
-            Planned
-          </span>
-        </div>
-        <p className="text-slate-600 mt-3">
-          This module is planned and will be implemented in its phase. No mock data is shown.
-        </p>
-        <p className="mt-3 text-xs text-slate-500">{BRAND.fullName}</p>
+    <div className="min-h-screen flex items-center justify-center bg-slate-100 p-6">
+      <div className="bg-white border border-slate-200 rounded-xl p-6 max-w-lg text-center">
+        <Brand variant="page" />
+        <h1 className="mt-4 text-lg font-semibold text-slate-900">{title}</h1>
+        <p className="mt-2 text-sm text-slate-600">{detail}</p>
       </div>
     </div>
   )
 }
 
-export function App() {
+function ProtectedLayout({ children }: { children: ReactNode }) {
+  const { user, loading, logout } = useAuth()
+  const location = useLocation()
+
+  if (loading) {
+    return <FullPageMessage title="Loading KARE ULM" detail="Checking your local session..." />
+  }
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+
+  const visibleNav = nav.filter((item) => !item.adminOnly || user.role === 'admin')
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
-      <aside className="w-full lg:w-80 shrink-0 bg-[#0f2f66] text-white p-5 flex flex-col gap-2">
-        <Brand variant="sidebar" className="mb-5" />
+      <aside className="w-full lg:w-72 shrink-0 bg-[#0f2f66] text-white p-5 flex flex-col gap-2">
+        <Brand variant="sidebar" className="mb-4" />
         <nav className="flex flex-col gap-1">
-          {nav.map((item) => (
+          {visibleNav.map((item) => (
             <NavLink
-              key={item}
-              to={routePath(item)}
+              key={item.path}
+              to={item.path}
+              end={item.path === '/'}
               className={({ isActive }) =>
                 `px-3 py-2 rounded-lg text-sm ${isActive ? 'bg-white/15 text-white' : 'text-blue-100 hover:bg-white/10'}`
               }
             >
-              {item}
+              {item.label}
             </NavLink>
           ))}
         </nav>
@@ -71,18 +112,24 @@ export function App() {
             </div>
             <div className="flex flex-col items-start xl:items-end gap-2">
               <Brand variant="header" />
-              <div className="text-sm text-slate-600 bg-white border border-slate-200 rounded-lg px-4 py-2">
-                Not signed in (Phase 2)
+              <div className="flex items-center gap-3 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg px-4 py-2">
+                <div className="text-right">
+                  <p className="font-medium text-slate-900">{user.full_name || user.username}</p>
+                  <p className="text-xs text-slate-500">
+                    {user.username} - {user.role}
+                  </p>
+                </div>
+                <button
+                  className="px-3 py-1.5 rounded-md border border-slate-300 text-xs hover:bg-slate-50"
+                  onClick={logout}
+                >
+                  Sign out
+                </button>
               </div>
             </div>
           </header>
 
-          <Routes>
-            <Route path="/" element={<DashboardPage />} />
-            {nav.filter((n) => n !== 'Dashboard').map((n) => (
-              <Route key={n} path={routePath(n)} element={<Placeholder title={n} />} />
-            ))}
-          </Routes>
+          {children}
         </main>
 
         <footer className="border-t border-slate-200 bg-white px-6 py-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -94,5 +141,43 @@ export function App() {
         </footer>
       </div>
     </div>
+  )
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/*"
+        element={
+          <ProtectedLayout>
+            <Routes>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/sessions" element={<SessionsPage />} />
+              <Route path="/pc-allocation" element={<PCAllocationPage />} />
+              <Route path="/attendance" element={<AttendancePage />} />
+              <Route path="/examination-mode" element={<ExamModePage />} />
+              <Route path="/students" element={<StudentsPage />} />
+              <Route path="/faculty-users" element={<FacultyPage />} />
+              <Route path="/departments" element={<DepartmentsPage />} />
+              <Route path="/academic-years" element={<AcademicYearsPage />} />
+              <Route path="/semesters" element={<SemestersPage />} />
+              <Route path="/classes-sections" element={<ClassSectionsPage />} />
+              <Route path="/subjects" element={<SubjectsPage />} />
+              <Route path="/practicals" element={<PracticalsPage />} />
+              <Route path="/faculty-assignments" element={<FacultyAssignmentsPage />} />
+              <Route path="/timetable" element={<TimetablePage />} />
+              <Route path="/computer-management" element={<ComputerManagementPage />} />
+              <Route path="/maintenance" element={<MaintenancePage />} />
+              <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/audit-logs" element={<AuditLogsPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </ProtectedLayout>
+        }
+      />
+    </Routes>
   )
 }

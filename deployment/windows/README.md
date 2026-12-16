@@ -30,25 +30,31 @@ See `student-client/README.md` for end-user instructions and troubleshooting.
 
 ## Faculty backend/dashboard
 
-The faculty computer still runs the FastAPI backend and React dashboard from source in this phase:
+### Build
+
+On a Windows build machine with Python 3.12+, Node.js 20+, and Inno Setup 6:
 
 ```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-copy .env.example .env
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+.\deployment\windows\build-faculty-server.ps1
 ```
 
-In another terminal:
+The script:
 
-```powershell
-cd faculty-dashboard
-npm install
-npm run dev
-```
+1. Builds `faculty-dashboard/dist` with `npm run build`.
+2. Bundles the FastAPI app, Alembic migrations, admin bootstrap CLI, and built dashboard into one executable.
+3. Creates `deployment\windows\output\KARE ULM Faculty Server.exe`.
+4. Creates `deployment\windows\output\KARE-ULM-Faculty-Server-Setup.exe` if Inno Setup is installed.
 
-Windows firewall must allow inbound TCP port 8000 on the faculty computer for student PCs.
+The Windows `.exe` cannot be cross-built from Linux; the scripts and installer source are committed and must be run on Windows.
 
-> Packaging the faculty backend/dashboard as a normal Windows service/installer is still planned (Phase 12). The student client is the first packaged application.
+### Install and use
+
+1. Copy `KARE-ULM-Faculty-Server-Setup.exe` to the faculty computer.
+2. Run it as administrator (it adds a firewall rule for inbound TCP `8000`).
+3. Open **Start → KARE ULM → Setup admin account** and create the local admin.
+4. Open **Start → KARE ULM → KARE ULM Faculty Server**.
+5. Browse to `http://127.0.0.1:8000` and log in.
+
+Data is stored in `%APPDATA%\KARE ULM\Faculty Server\`. See `deployment/windows/faculty/README.md` for full end-user instructions, configuration, and troubleshooting.
+
+This is an installed, manually started server application, not a Windows service. A Start Menu shortcut can optionally start it at login from the installer.
