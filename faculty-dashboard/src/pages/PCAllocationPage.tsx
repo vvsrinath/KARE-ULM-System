@@ -7,6 +7,7 @@ import { ErrorBanner } from '../components/ErrorBanner'
 import { DataTable } from '../components/DataTable'
 import { StatusBadge } from '../components/StatusBadge'
 import { ConfirmButton } from '../components/ConfirmButton'
+import { formatDateTimeIST } from '../utils/datetime'
 
 export function PCAllocationPage() {
   const [sessions, setSessions] = useState<Session[]>([])
@@ -201,8 +202,8 @@ export function PCAllocationPage() {
               { key: 'student_id', header: 'Student', render: (r) => studentName(r.student_id) },
               { key: 'computer_id', header: 'Computer', render: (r) => computerName(r.computer_id) },
               { key: 'status', header: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-              { key: 'allocated_at', header: 'Allocated At', render: (r) => String(r.allocated_at ?? '—') },
-              { key: 'released_at', header: 'Released At', render: (r) => String(r.released_at ?? '—') },
+              { key: 'allocated_at', header: 'Allocated At', render: (r) => formatDateTimeIST(r.allocated_at) },
+              { key: 'released_at', header: 'Released At', render: (r) => formatDateTimeIST(r.released_at) },
               { key: 'actions', header: 'Action', render: (r) => (
                 r.status === 'active' ? (
                   <ConfirmButton message="Release this allocation?" className="px-2 py-1 rounded border border-red-200 text-xs text-red-700" onConfirm={() => void release(r.id)}>Release</ConfirmButton>

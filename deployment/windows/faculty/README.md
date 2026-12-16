@@ -111,6 +111,11 @@ The script builds the dashboard with `npm run build`, then bundles the API, migr
 - Each semester build stops after 6 months, auto-archives the finished semester to `semester_archives\` beside the faculty data (verified backup + exports + manifest), and the new semester build (or the dashboard’s *Archive & start new semester* button) resets to a fresh semester.
 - Useful build flags: `--semester-status` (print countdown/lock JSON), `--archive-and-reset` (archive + start new semester), `--build-id <id>`, `--semester-start <ISO date>`, `--no-restart`, `--no-browser`.
 
+## First-time administrator setup (only ONE administrator)
+
+After installing, run **Setup administrator (Srinath V V)** from the Start Menu (or `Setup-Admin.ps1`) once. It securely prompts for the administrator password (never saved in any shared file) and creates the single administrator account (username `admin`, name Srinath V V by default). Packaged installs run with `SINGLE_ADMIN_MODE=true`, so no second administrator can be created; only this administrator can add faculty/students and change settings. All times in the dashboard, student client and reports are shown strictly in IST.
+**Security:** never type a password that was shared in chat/email into any file or commit it to source control. If one was ever shared, choose a NEW password during setup. To reset it later, stop the server and run `Setup-Admin.ps1` again on the faculty PC.
+
 ## Standalone source run (not packaged)
 
 ```powershell

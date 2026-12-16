@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.core.branding import FULL_NAME, SHORT_NAME
+from app.core.time import format_ist, format_ist_iso
 from app.models.academic import Student
 from app.models.device import StudentDevice
 from app.models.operations import AttendanceEvent, Computer, PracticalSession
@@ -53,7 +54,7 @@ def _attendance_rows(db: Session, session_id: int | None = None) -> list[dict[st
                 "device_id": event.device_id or "",
                 "status": event.status,
                 "source": event.source,
-                "marked_at": event.marked_at.isoformat() if event.marked_at else "",
+                "marked_at": format_ist_iso(event.marked_at) if event.marked_at else "",
                 "notes": event.notes or "",
             }
         )
@@ -94,7 +95,7 @@ def attendance_pdf(db: Session, *, session_id: int | None = None) -> bytes:
         Paragraph(FULL_NAME, styles["Title"]),
         Paragraph("Attendance Report", styles["Heading2"]),
         Paragraph(
-            f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}"
+            f"Generated: {format_ist(datetime.now(timezone.utc))} IST"
             + (f" | Session ID: {session_id}" if session_id is not None else " | All sessions"),
             styles["Normal"],
         ),
@@ -174,8 +175,8 @@ def devices_xlsx(db: Session) -> bytes:
                 device.app_version or "",
                 device.lab_id,
                 device.status,
-                device.enrolled_at.isoformat() if device.enrolled_at else "",
-                device.last_seen_at.isoformat() if device.last_seen_at else "",
+                format_ist_iso(device.enrolled_at) if device.enrolled_at else "",
+                format_ist_iso(device.last_seen_at) if device.last_seen_at else "",
             ]
         )
 

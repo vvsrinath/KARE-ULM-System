@@ -7,6 +7,7 @@ import { ErrorBanner } from '../components/ErrorBanner'
 import { DataTable } from '../components/DataTable'
 import { StatusBadge } from '../components/StatusBadge'
 import { ConfirmButton } from '../components/ConfirmButton'
+import { formatDateTimeIST, istInputToIso } from '../utils/datetime'
 
 const emptyExamForm = { title: '', course_code: '', starts_at: '', ends_at: '', notes: '' }
 
@@ -95,8 +96,8 @@ export function ExamModePage() {
     try {
       const payload: Record<string, unknown> = { title: form.title }
       if (form.course_code.trim()) payload.course_code = form.course_code.trim()
-      if (form.starts_at) payload.starts_at = form.starts_at
-      if (form.ends_at) payload.ends_at = form.ends_at
+      if (form.starts_at) payload.starts_at = istInputToIso(form.starts_at)
+      if (form.ends_at) payload.ends_at = istInputToIso(form.ends_at)
       if (form.notes.trim()) payload.notes = form.notes.trim()
       const created = await api.post<Exam>('/api/operations/exams', payload)
       setForm({ ...emptyExamForm })
@@ -204,8 +205,8 @@ export function ExamModePage() {
               { key: 'title', header: 'Title' },
               { key: 'course_code', header: 'Course' },
               { key: 'status', header: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-              { key: 'starts_at', header: 'Starts', render: (r) => String(r.starts_at ?? '—') },
-              { key: 'ends_at', header: 'Ends', render: (r) => String(r.ends_at ?? '—') },
+              { key: 'starts_at', header: 'Starts', render: (r) => formatDateTimeIST(r.starts_at) },
+              { key: 'ends_at', header: 'Ends', render: (r) => formatDateTimeIST(r.ends_at) },
               { key: 'actions', header: 'Actions', render: (r) => (
                 <div className="flex gap-2 flex-wrap">
                   <button className={`px-2 py-1 rounded border text-xs ${selectedId === r.id ? 'bg-brand-900 text-white border-brand-900' : 'border-slate-300'}`} onClick={() => setSelectedId(r.id)}>{selectedId === r.id ? 'Selected' : 'Manage'}</button>

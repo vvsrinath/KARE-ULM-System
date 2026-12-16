@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, getToken, listItems } from '../services/api'
 import type { Computer, Device } from '../types/api'
 import { PageHeader } from '../components/PageHeader'
+import { formatDateTimeIST } from '../utils/datetime'
 import { ErrorBanner } from '../components/ErrorBanner'
 import { DataTable } from '../components/DataTable'
 import { StatusBadge } from '../components/StatusBadge'
@@ -126,12 +127,12 @@ export function ComputerManagementPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-sm text-slate-500">WebSocket</p>
+          <p className="text-sm text-slate-500">Live connection</p>
           <p className="mt-1 font-semibold text-slate-900 flex items-center gap-2">
             <span className={`inline-block h-2.5 w-2.5 rounded-full ${wsStatus === 'connected' ? 'bg-emerald-500' : wsStatus === 'connecting' ? 'bg-amber-500' : 'bg-red-500'}`} />
             {wsStatus}
           </p>
-          <p className="text-xs text-slate-500 mt-1">/ws/lab-status (polling fallback every 15s)</p>
+          <p className="text-xs text-slate-500 mt-1">Updates automatically</p>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <p className="text-sm text-slate-500">Computers</p>
@@ -201,7 +202,7 @@ export function ComputerManagementPage() {
             { key: 'app_version', header: 'Version' },
             { key: 'lab_id', header: 'Lab' },
             { key: 'status', header: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-            { key: 'last_seen_at', header: 'Last Seen', render: (r) => String(r.last_seen_at ?? '—') },
+            { key: 'last_seen_at', header: 'Last Seen', render: (r) => formatDateTimeIST(r.last_seen_at) },
             { key: 'actions', header: 'Actions', render: (r) => {
               const id = String(r.device_id)
               return (
@@ -216,9 +217,16 @@ export function ComputerManagementPage() {
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4">
-        <h3 className="font-semibold text-slate-900 mb-3">Live Events (WebSocket)</h3>
-        {events.length === 0 ? <p className="text-sm text-slate-500">No live events received yet. Polling fallback is active.</p> : (
-          <pre className="text-xs bg-slate-50 border border-slate-200 rounded-lg p-3 overflow-auto max-h-64">{JSON.stringify(events, null, 2)}</pre>
+        <h3 className="font-semibold text-slate-900 mb-3">Recent activity</h3>
+        {events.length === 0 ? <p className="text-sm text-slate-500">No recent activity yet. This list updates automatically.</p> : (
+          <ul className="space-y-1 text-sm text-slate-600">
+            {events.map((e, i) => (
+              <li key={i} className="rounded-lg bg-slate-50 px-3 py-2">
+                {String(e.device_id ?? e.computer_name ?? 'Lab computer')} — {String(e.status ?? e.type ?? 'update')}
+                {e.timestamp ? <span className="text-slate-400"> · {formatDateTimeIST(String(e.timestamp))}</span> : null}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>

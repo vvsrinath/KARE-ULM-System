@@ -36,6 +36,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.time import format_ist_iso, now_ist, to_ist, to_utc
 from app.models.academic import (
     AcademicYear,
     ClassSection,
@@ -116,13 +117,19 @@ def _new_cycle_values(
     build_id: str | None = None,
     started_at: datetime | None = None,
 ) -> tuple[datetime, datetime, str]:
-    start = as_utc(started_at) if started_at is not None else None
-    if start is None:
-        start = parse_datetime(settings.semester_start_at) or utcnow()
-    expires = parse_datetime(settings.semester_expires_at)
-    if expires is None or expires <= start:
-        expires = add_months(start, int(settings.semester_duration_months or 6))
-    return start, expires, (build_id or settings.effective_build_id)
+    """Cycle start/expiry computed on IST calendar dates, stored as UTC instants."""
+    if started_at is not None:
+        start_ist = to_ist(as_utc(started_at))
+    else:
+        start_ist = to_ist(parse_datetime(settings.semester_start_at)) or now_ist()
+    assert start_ist is not None
+    expires_parsed = parse_datetime(settings.semester_expires_at)
+    if expires_parsed is not None and to_utc(expires_parsed) > to_utc(start_ist):
+        expires_ist = to_ist(expires_parsed)
+    else:
+        expires_ist = add_months(start_ist, int(settings.semester_duration_months or 6))
+    assert expires_ist is not None
+    return to_utc(start_ist), to_utc(expires_ist), (build_id or settings.effective_build_id)
 
 
 def ensure_active_cycle(db: Session) -> SemesterCycle:
@@ -249,7 +256,7 @@ def _export_csv(db: Session, model, fields: list[str]) -> bytes:
         for field in fields:
             raw = getattr(row, field, None)
             if isinstance(raw, datetime):
-                values[field] = as_utc(raw).isoformat()
+                values[field] = format_ist_iso(raw)
             elif raw is None:
                 values[field] = ""
             else:
@@ -358,9 +365,9 @@ def archive_cycle(db: Session, *, actor_id: str | None = None) -> dict:
         "cycle_id": cycle.cycle_id,
         "build_id": cycle.build_id,
         "product_version": cycle.product_version,
-        "semester_started_at": as_utc(cycle.started_at).isoformat(),
-        "semester_expires_at": as_utc(cycle.expires_at).isoformat(),
-        "archived_at": archived_at.isoformat(),
+        "semester_started_at": format_ist_iso(cycle.started_at),
+        "semester_expires_at": format_ist_iso(cycle.expires_at),
+        "archived_at": format_ist_iso(archived_at),
         "archived_by": actor_id,
         "lab_id": settings.lab_id,
         "counts": counts,
@@ -516,8 +523,9 @@ def archive_and_start_new_cycle(
     # stamps an explicit (future) semester start.
     explicit_start = parse_datetime(settings.semester_start_at)
     if started_at is None and explicit_start is None:
-        new_start = utcnow()
-        new_expires = add_months(new_start, int(settings.semester_duration_months or 6))
+        start_ist = now_ist()
+        new_start = to_utc(start_ist)
+        new_expires = to_utc(add_months(start_ist, int(settings.semester_duration_months or 6)))
 
     new_cycle = SemesterCycle(
         cycle_id=f"sem_{uuid.uuid4().hex[:16]}",

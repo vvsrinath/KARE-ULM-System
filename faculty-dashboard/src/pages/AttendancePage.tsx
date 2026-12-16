@@ -6,6 +6,7 @@ import { PageHeader } from '../components/PageHeader'
 import { ErrorBanner } from '../components/ErrorBanner'
 import { DataTable } from '../components/DataTable'
 import { StatusBadge } from '../components/StatusBadge'
+import { formatDateTimeIST } from '../utils/datetime'
 
 export function AttendancePage() {
   const [sessions, setSessions] = useState<Session[]>([])
@@ -147,7 +148,7 @@ export function AttendancePage() {
               { key: 'device_id', header: 'Device', render: (r) => String(r.device_id ?? '—') },
               { key: 'status', header: 'Status', render: (r) => <StatusBadge value={r.status} /> },
               { key: 'source', header: 'Source' },
-              { key: 'marked_at', header: 'Marked At', render: (r) => String(r.marked_at) },
+              { key: 'marked_at', header: 'Marked At', render: (r) => formatDateTimeIST(r.marked_at) },
               { key: 'notes', header: 'Notes', render: (r) => String(r.notes ?? '—') },
             ]}
           />

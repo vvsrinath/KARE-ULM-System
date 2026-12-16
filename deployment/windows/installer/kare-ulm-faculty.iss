@@ -34,13 +34,14 @@ Name: "startatlogin"; Description: "Start automatically when this PC turns on (r
 Source: "..\output\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\faculty\faculty-server.env.example"; DestDir: "{app}"; DestName: "faculty-server.env.example"; Flags: ignoreversion
 Source: "..\faculty\Install-KARE-ULM-Autostart.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\faculty\Setup-Admin.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\faculty\Remove-KARE-ULM-Autostart.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\faculty\Start-KARE-ULM.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\faculty\README.md"; DestDir: "{app}"; DestName: "README.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--build-id {#MyBuildId}"
-Name: "{group}\Setup admin account"; Filename: "{app}\{#AppExe}"; Parameters: "--bootstrap-admin"
+Name: "{group}\Setup administrator (Srinath V V)"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\Setup-Admin.ps1"" -ExePath ""{app}\{#AppExe}"""
 Name: "{group}\{#AppName} (no browser)"; Filename: "{app}\{#AppExe}"; Parameters: "--no-browser --build-id {#MyBuildId}"
 Name: "{group}\Read me"; Filename: "{app}\README.txt"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"

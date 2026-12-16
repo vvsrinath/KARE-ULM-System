@@ -2,11 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../services/api'
 import type { SemesterStatus } from '../types/api'
 import { ErrorBanner } from './ErrorBanner'
+import { formatDateTimeIST } from '../utils/datetime'
 
 function formatDate(iso: string | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
+  return formatDateTimeIST(iso)
 }
 
 export function useSemesterStatus(pollMs = 30000) {

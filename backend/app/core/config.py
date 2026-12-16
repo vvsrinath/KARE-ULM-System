@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     archive_dir: str = "./semester_archives"
     auto_archive_on_expiry: bool = True
     dashboard_dir: str = ""
+    # When true (packaged lab installs), only one administrator account may
+    # exist: the account created during first-time setup.
+    single_admin_mode: bool = False
     login_max_attempts: int = 5
     login_window_seconds: int = 900
     login_lockout_seconds: int = 900

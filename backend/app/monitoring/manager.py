@@ -14,6 +14,8 @@ from typing import Any
 
 from fastapi import WebSocket
 
+from app.core.time import format_ist_iso
+
 
 class LabStatusManager:
     def __init__(self) -> None:
@@ -49,7 +51,7 @@ class LabStatusManager:
                 "type": "device_update",
                 "device_id": device_id,
                 "status": status,
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": format_ist_iso(datetime.now(timezone.utc)),
                 **extra,
             }
         )

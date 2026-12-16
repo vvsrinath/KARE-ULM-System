@@ -7,6 +7,7 @@ import { ErrorBanner } from '../components/ErrorBanner'
 import { DataTable } from '../components/DataTable'
 import { StatusBadge } from '../components/StatusBadge'
 import { ConfirmButton } from '../components/ConfirmButton'
+import { formatDateTimeIST, istInputToIso } from '../utils/datetime'
 
 const emptySessionForm = { title: '', lab_id: '', practical_id: '', faculty_id: '', starts_at: '', ends_at: '', notes: '' }
 const emptyAllocForm = { student_id: '', computer_id: '' }
@@ -104,8 +105,8 @@ export function SessionsPage() {
       if (form.lab_id.trim()) payload.lab_id = form.lab_id.trim()
       if (form.practical_id) payload.practical_id = Number(form.practical_id)
       if (form.faculty_id) payload.faculty_id = Number(form.faculty_id)
-      if (form.starts_at) payload.starts_at = form.starts_at
-      if (form.ends_at) payload.ends_at = form.ends_at
+      if (form.starts_at) payload.starts_at = istInputToIso(form.starts_at)
+      if (form.ends_at) payload.ends_at = istInputToIso(form.ends_at)
       if (form.notes.trim()) payload.notes = form.notes.trim()
       await api.post('/api/operations/sessions', payload)
       setForm({ ...emptySessionForm })
@@ -208,8 +209,8 @@ export function SessionsPage() {
               { key: 'id', header: 'ID' },
               { key: 'title', header: 'Title' },
               { key: 'status', header: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-              { key: 'starts_at', header: 'Starts', render: (r) => String(r.starts_at ?? '—') },
-              { key: 'ends_at', header: 'Ends', render: (r) => String(r.ends_at ?? '—') },
+              { key: 'starts_at', header: 'Starts', render: (r) => formatDateTimeIST(r.starts_at) },
+              { key: 'ends_at', header: 'Ends', render: (r) => formatDateTimeIST(r.ends_at) },
               { key: 'lab_id', header: 'Lab' },
               { key: 'actions', header: 'Actions', render: (r) => (
                 <div className="flex flex-wrap gap-2">
@@ -301,8 +302,8 @@ export function SessionsPage() {
                   { key: 'student_id', header: 'Student', render: (r) => studentName(r.student_id) },
                   { key: 'computer_id', header: 'Computer', render: (r) => computerName(r.computer_id) },
                   { key: 'status', header: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-                  { key: 'allocated_at', header: 'Allocated At', render: (r) => String(r.allocated_at ?? '—') },
-                  { key: 'released_at', header: 'Released At', render: (r) => String(r.released_at ?? '—') },
+                  { key: 'allocated_at', header: 'Allocated At', render: (r) => formatDateTimeIST(r.allocated_at) },
+                  { key: 'released_at', header: 'Released At', render: (r) => formatDateTimeIST(r.released_at) },
                   { key: 'actions', header: 'Action', render: (r) => (
                     r.status === 'active' ? (
                       <ConfirmButton message="Release this PC allocation?" className="px-2 py-1 rounded border border-red-200 text-xs text-red-700" onConfirm={() => void release(r.id)}>Release</ConfirmButton>

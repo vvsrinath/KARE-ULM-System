@@ -62,11 +62,33 @@ def _audit(db: Session, *, actor_id: str | None, action: str, entity_id: str | N
     db.add(AuditLog(actor_id=actor_id, action=action, entity_type="user", entity_id=entity_id, details=details))
 
 
+def _admin_role(db: Session) -> Role | None:
+    return db.query(Role).filter(Role.name == "admin").first()
+
+
+def _admin_count(db: Session) -> int:
+    ensure_roles(db)
+    role = _admin_role(db)
+    if role is None:
+        return 0
+    return int(db.query(User).filter(User.role_id == role.id).count())
+
+
+def _is_last_admin(db: Session, user: User) -> bool:
+    role = _admin_role(db)
+    return bool(role and user.role_id == role.id and _admin_count(db) <= 1)
+
+
 def create_user(db: Session, payload: UserCreate, *, actor_id: str | None = None) -> UserOut:
     ensure_roles(db)
     if db.query(User).filter(User.username == payload.username).first():
         raise HTTPException(status_code=409, detail="Username already exists")
     role = _role_by_name(db, payload.role)
+    if role.name == "admin" and settings.single_admin_mode and _admin_count(db) >= 1:
+        raise HTTPException(
+            status_code=403,
+            detail="Only one administrator account is allowed (the account created during setup). Only the administrator can add faculty and students.",
+        )
     user = User(
         user_id=f"usr_{secrets.token_hex(8)}",
         username=payload.username.strip(),
@@ -110,11 +132,17 @@ def update_user(db: Session, user_id: str, payload: UserUpdate, *, actor_id: str
     if payload.role is not None:
         role = _role_by_name(db, payload.role)
         if user.role_id != role.id:
+            if _is_last_admin(db, user) and role.name != "admin":
+                raise HTTPException(status_code=403, detail="The only administrator account cannot be demoted or deactivated.")
+            if role.name == "admin" and settings.single_admin_mode and _admin_count(db) >= 1:
+                raise HTTPException(status_code=403, detail="Only one administrator account is allowed (the account created during setup).")
             user.role_id = role.id
             changes.append(f"role={role.name}")
             revoke_sessions = True
     if payload.is_active is not None:
         if user.is_active != payload.is_active:
+            if not payload.is_active and _is_last_admin(db, user):
+                raise HTTPException(status_code=403, detail="The only administrator account cannot be demoted or deactivated.")
             user.is_active = payload.is_active
             changes.append(f"is_active={payload.is_active}")
             if not payload.is_active:

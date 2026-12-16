@@ -10,6 +10,7 @@ import { useAuth } from './context/AuthContext'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { HelpPage } from './pages/HelpPage'
+import { AdminPage } from './pages/AdminPage'
 import { SessionsPage } from './pages/SessionsPage'
 import { PCAllocationPage } from './pages/PCAllocationPage'
 import { AttendancePage } from './pages/AttendancePage'
@@ -55,6 +56,7 @@ const nav: NavItem[] = [
   { label: 'Reports', path: '/reports' },
   { label: 'Audit Logs', path: '/audit-logs', adminOnly: true },
   { label: 'Settings & Backups', path: '/settings', adminOnly: true },
+  { label: 'Admin', path: '/admin', adminOnly: true },
   { label: 'Help', path: '/help' },
 ]
 
@@ -68,6 +70,25 @@ function FullPageMessage({ title, detail }: { title: string; detail: string }) {
       </div>
     </div>
   )
+}
+
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  if (user?.role !== 'admin') {
+    return (
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-6">
+        <h2 className="text-lg font-semibold text-slate-900">Administrator only</h2>
+        <p className="mt-2 text-sm text-slate-700">
+          Only the administrator can open this page. Please sign in with the administrator account,
+          or go to the Dashboard.
+        </p>
+        <a href="/" className="mt-3 inline-block rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700">
+          Go to Dashboard
+        </a>
+      </div>
+    )
+  }
+  return <>{children}</>
 }
 
 function ProtectedLayout({ children }: { children: ReactNode }) {
@@ -184,7 +205,7 @@ export function App() {
               <Route path="/attendance" element={<AttendancePage />} />
               <Route path="/examination-mode" element={<ExamModePage />} />
               <Route path="/students" element={<StudentsPage />} />
-              <Route path="/faculty-users" element={<FacultyPage />} />
+              <Route path="/faculty-users" element={<AdminOnly><FacultyPage /></AdminOnly>} />
               <Route path="/departments" element={<DepartmentsPage />} />
               <Route path="/academic-years" element={<AcademicYearsPage />} />
               <Route path="/semesters" element={<SemestersPage />} />
@@ -196,9 +217,10 @@ export function App() {
               <Route path="/computer-management" element={<ComputerManagementPage />} />
               <Route path="/maintenance" element={<MaintenancePage />} />
               <Route path="/reports" element={<ReportsPage />} />
-              <Route path="/audit-logs" element={<AuditLogsPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/audit-logs" element={<AdminOnly><AuditLogsPage /></AdminOnly>} />
+              <Route path="/settings" element={<AdminOnly><SettingsPage /></AdminOnly>} />
               <Route path="/help" element={<HelpPage />} />
+              <Route path="/admin" element={<AdminOnly><AdminPage /></AdminOnly>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </ProtectedLayout>

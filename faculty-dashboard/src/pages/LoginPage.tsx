@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { Brand } from '../components/Brand'
 import { BRAND } from '../branding'
 import { useAuth } from '../context/AuthContext'
 import { ErrorBanner } from '../components/ErrorBanner'
@@ -81,9 +80,6 @@ export function LoginPage() {
         <p className="mt-5 text-xs text-slate-500 text-center">
           Use the account provisioned by your KARE ULM administrator. This system is for authorized laboratory staff only.
         </p>
-        <div className="mt-6 pt-4 border-t border-slate-200">
-          <Brand variant="page" />
-        </div>
       </div>
     </div>
   )

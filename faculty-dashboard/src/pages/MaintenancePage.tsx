@@ -6,6 +6,7 @@ import { PageHeader } from '../components/PageHeader'
 import { ErrorBanner } from '../components/ErrorBanner'
 import { DataTable } from '../components/DataTable'
 import { StatusBadge } from '../components/StatusBadge'
+import { formatDateTimeIST } from '../utils/datetime'
 
 export function MaintenancePage() {
   const [records, setRecords] = useState<MaintenanceRecord[]>([])
@@ -104,8 +105,8 @@ export function MaintenancePage() {
               { key: 'issue', header: 'Issue' },
               { key: 'reported_by', header: 'Reported By', render: (r) => String(r.reported_by ?? '—') },
               { key: 'status', header: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-              { key: 'reported_at', header: 'Reported At', render: (r) => String(r.reported_at) },
-              { key: 'resolved_at', header: 'Resolved At', render: (r) => String(r.resolved_at ?? '—') },
+              { key: 'reported_at', header: 'Reported At', render: (r) => formatDateTimeIST(r.reported_at) },
+              { key: 'resolved_at', header: 'Resolved At', render: (r) => formatDateTimeIST(r.resolved_at) },
               { key: 'resolution_notes', header: 'Resolution', render: (r) => String(r.resolution_notes ?? '—') },
               { key: 'actions', header: 'Action', render: (r) => (
                 r.status === 'open' ? (

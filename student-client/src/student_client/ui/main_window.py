@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl
@@ -247,7 +248,7 @@ class MainWindow(QMainWindow):
         self._render_enrollment()
         self._render_session(session_data)
         self._update_title()
-        self.statusBar().showMessage(f"Last checked {datetime.now():%H:%M:%S}")
+        self.statusBar().showMessage(f"Last checked (IST) {datetime.now(ZoneInfo('Asia/Kolkata')):%d %b %I:%M %p}")
 
     def _render_session(self, data: dict[str, object]) -> None:
         if self.semester_locked:

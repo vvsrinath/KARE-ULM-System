@@ -4,6 +4,7 @@ import type { AuditLog } from '../types/api'
 import { PageHeader } from '../components/PageHeader'
 import { ErrorBanner } from '../components/ErrorBanner'
 import { DataTable } from '../components/DataTable'
+import { formatDateTimeIST } from '../utils/datetime'
 
 export function AuditLogsPage() {
   const [rows, setRows] = useState<AuditLog[]>([])
@@ -36,7 +37,7 @@ export function AuditLogsPage() {
             rowKey={(r, i) => String(r.id ?? i)}
             columns={[
               { key: 'id', header: 'ID' },
-              { key: 'created_at', header: 'Time', render: (r) => String(r.created_at) },
+              { key: 'created_at', header: 'Time', render: (r) => formatDateTimeIST(r.created_at) },
               { key: 'actor_id', header: 'Actor', render: (r) => String(r.actor_id ?? '—') },
               { key: 'action', header: 'Action' },
               { key: 'entity_type', header: 'Entity Type' },

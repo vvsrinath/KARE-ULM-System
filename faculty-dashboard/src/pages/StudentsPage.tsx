@@ -54,7 +54,7 @@ export function StudentsPage() {
 
       <div className="bg-white border border-slate-200 rounded-xl p-4">
         <h3 className="font-semibold text-slate-900">Import Students</h3>
-        <p className="text-sm text-slate-600 mt-1">Upload a CSV or XLSX file. The backend validates and imports records.</p>
+        <p className="text-sm text-slate-600 mt-1">Upload a CSV or Excel file. Students will be added or updated automatically. Or use the one-click sheet on the Admin page.</p>
         <form className="mt-3 flex flex-col sm:flex-row gap-3 sm:items-end" onSubmit={upload}>
           <label className="block text-sm flex-1">
             <span className="text-slate-700">Student file (CSV/XLSX)</span>
@@ -62,12 +62,19 @@ export function StudentsPage() {
           </label>
           <button disabled={!file || uploading} className="px-4 py-2 rounded-lg bg-brand-900 text-white text-sm disabled:opacity-60">{uploading ? 'Uploading...' : 'Upload & Import'}</button>
         </form>
-        {importResult !== null && (
-          <div className="mt-3">
-            <p className="text-sm font-medium text-slate-800">Import result (from server)</p>
-            <pre className="mt-2 text-xs bg-slate-50 border border-slate-200 rounded-lg p-3 overflow-auto">{JSON.stringify(importResult, null, 2)}</pre>
-          </div>
-        )}
+        {importResult !== null && (() => {
+          const r = importResult as { created?: number; updated?: number; skipped?: number; errors?: { row: number; register_no?: string | null; error: string }[] }
+          return (
+            <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+              <p>Done. Added: {r.created ?? 0} · Updated: {r.updated ?? 0} · Skipped: {r.skipped ?? 0}</p>
+              {r.errors && r.errors.length > 0 && (
+                <ul className="mt-2 list-disc pl-5 text-red-700">
+                  {r.errors.map((e, i) => <li key={i}>Row {e.row}{e.register_no ? ` (${e.register_no})` : ''}: {e.error}</li>)}
+                </ul>
+              )}
+            </div>
+          )
+        })()}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4">
@@ -77,11 +84,11 @@ export function StudentsPage() {
             rows={rows}
             rowKey={(r, i) => String(r.id ?? i)}
             columns={[
-              { key: 'id', header: 'ID' },
               { key: 'register_no', header: 'Register No' },
               { key: 'full_name', header: 'Full Name' },
               { key: 'email', header: 'Email' },
-              { key: 'department_id', header: 'Dept ID' },
+              { key: 'register_no', header: 'Register No' },
+              { key: 'department_id', header: 'Department' },
               { key: 'is_active', header: 'Status', render: (r) => <StatusBadge value={r.is_active} /> },
             ]}
           />

@@ -39,7 +39,6 @@ export function DashboardPage() {
     { label: 'Backend Status', value: health ? health.status.toUpperCase() : healthError ? 'UNAVAILABLE' : 'Loading...' },
     { label: 'Database', value: health ? (health.database.connected ? 'Connected (SQLite)' : 'Disconnected') : '—' },
     { label: 'Lab ID', value: health?.lab_id ?? '—' },
-    { label: 'Environment', value: health?.environment ?? '—' },
     ...(semester
       ? [{
           label: 'Semester remaining',
@@ -79,7 +78,7 @@ export function DashboardPage() {
       <div className="bg-white border border-slate-200 rounded-xl p-6">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-lg font-semibold">Lab Monitoring Overview</h3>
-          <span className="text-xs text-slate-500">Source: /api/operations/monitoring/overview</span>
+          <span className="text-xs text-slate-500">Updated automatically</span>
         </div>
         {overviewError && <div className="mt-3"><ErrorBanner message={overviewError} /></div>}
         {!overview && !overviewError && <p className="mt-3 text-sm text-slate-500">Loading monitoring overview...</p>}
@@ -98,27 +97,17 @@ export function DashboardPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-6">
-          <h3 className="text-lg font-semibold">System Status</h3>
-          {healthError && <div className="mt-3"><ErrorBanner message={healthError} /></div>}
-          {health && (
-            <pre className="mt-3 text-sm bg-slate-50 border border-slate-200 rounded-lg p-4 overflow-auto">
-              {JSON.stringify(health, null, 2)}
-            </pre>
-          )}
-          {!health && !healthError && <p className="mt-3 text-slate-500 text-sm">Loading backend health...</p>}
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-6">
-          <h3 className="text-lg font-semibold">Monitoring Payload</h3>
-          {overview && (
-            <pre className="mt-3 text-sm bg-slate-50 border border-slate-200 rounded-lg p-4 overflow-auto">
-              {JSON.stringify(overview, null, 2)}
-            </pre>
-          )}
-          {!overview && !overviewError && <p className="mt-3 text-slate-500 text-sm">Waiting for monitoring data...</p>}
-          {overviewError && <p className="mt-3 text-sm text-slate-500">Monitoring data is unavailable. The health status above is still real.</p>}
-        </div>
+      <div className="bg-white border border-slate-200 rounded-xl p-6">
+        <h3 className="text-lg font-semibold">Server status</h3>
+        {healthError && <div className="mt-3"><ErrorBanner message="Server is not responding right now. It will reconnect automatically." /></div>}
+        {health && (
+          <p className="mt-2 text-sm text-slate-600">
+            The faculty server on this PC is {health.database.connected ? 'connected and working' : 'not connected to its database'}.
+            Student PCs connect to it automatically over the lab network.
+          </p>
+        )}
+        {!health && !healthError && <p className="mt-3 text-slate-500 text-sm">Connecting…</p>}
+        {overviewError && <p className="mt-3 text-sm text-slate-500">Live computer counts are not available right now. Please refresh in a moment.</p>}
       </div>
     </div>
   )

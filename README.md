@@ -20,7 +20,7 @@ The repository contains the earlier working KARE ULM laboratory modules plus **P
 - **API foundation:** `/api/v1` FastAPI skeleton with health, auth (login/me/logout/users), installation/settings and semester endpoints; existing `/api/*` routes remain for the earlier modules.
 - **Database foundation:** additive Alembic migrations `0005_foundation_phase1` (`auth_sessions`, `login_attempts`, `installation_records`, `application_settings`) and `0006_semester_lifecycle` (`semester_cycles`), plus persistent installation identity/default settings; existing tables/data are untouched.
 - **Authentication and RBAC:** Argon2id password hashing (legacy PBKDF2 hashes are verified and rehashed on successful login), opaque random revocable bearer sessions stored server-side as SHA-256 hashes, login rate limiting, and server-side admin/faculty/student RBAC.
-- **Verification:** backend tests **38 passed**, student client **14 passed**, faculty launcher **5 passed**, fresh Alembic migration check through `0006_semester_lifecycle`, dashboard production build passed, and live browser smoke tests (login, private About visibility, Help page, logout revoking the server session, v1 health/installation, semester expiry lock/auto-archive/reset).
+- **Verification:** backend tests **42 passed, 1 skipped** (last-admin test needs a fresh DB; also verified standalone), student client **14 passed**, faculty launcher **5 passed**, fresh Alembic migration check through `0006_semester_lifecycle`, dashboard production build passed, live browser smoke tests (login, private About visibility, Help page, logout revoking the server session, v1 health/installation, semester expiry lock/auto-archive/reset), and a 22-page browser sweep for admin + faculty with zero console errors.
 
 ### Semester lifecycle + always-on local PWA (implemented and verified)
 - **One build = one 6-month semester.** The active cycle starts on first run (or at the build-stamped `SEMESTER_START_AT`) and expires 6 calendar months later; the dashboard shows the full countdown/progress bar and `GET /api/v1/health` reports `semester_days_remaining`.
@@ -28,6 +28,12 @@ The repository contains the earlier working KARE ULM laboratory modules plus **P
 - **Old information is stored properly in a local folder:** the expired semester auto-archives to `ARCHIVE_DIR` (default `./semester_archives` beside the faculty data) as a timestamped folder with a verified SQLite backup, CSV/XLSX exports and `manifest.json` (SHA-256 checksums + row counts). Nothing is reset before that verified archive exists.
 - **Dashboard auto-reset for the new semester:** an administrator clicks **Archive & start new semester** (locked screen or Settings & Backups), or installs the new semester build (`PRODUCT_BUILD_ID` stamped by `build-faculty-server.ps1 -BuildId …`), which archives and resets automatically to a fresh semester with a new 6-month countdown. The acting admin account is preserved; everything else of the old semester lives in the archive folder.
 - **No npm/pip commands on lab PCs:** the packaged faculty server `.exe` serves the built dashboard PWA from the same origin (`http://127.0.0.1:8000`). Double-click `Start-KARE-ULM.bat` or the desktop shortcut; the installer registers automatic start at logon/startup (`Install-KARE-ULM-Autostart.ps1`, scheduled task with restart-on-failure, single-instance lock and supervisor restart loop), so when the faculty PC turns on everything reconnects by itself. The dashboard is an installable local PWA (`manifest.webmanifest` + service worker); its connection banner auto-recovers after a restart. Linux equivalents: `scripts/start-kare-ulm-linux.sh` and `deployment/linux/install-autostart.sh`.
+
+### One administrator, IST-only times, admin sheets, simple faculty UI (implemented and verified)
+- **Same PWA for admin and faculty; only the administrator has full rights.** Packaged installs run with `SINGLE_ADMIN_MODE=true`: exactly one administrator account (created once at setup by `Setup-Admin.ps1`, default name **Srinath V V** — password is prompted securely, never stored in source). Only that administrator can add/change faculty and students, use the Admin page, Settings & Backups, Faculty & Users and Audit Logs (faculty direct-URL access is also blocked). The last/only administrator cannot be demoted or deactivated, and sheets can never change any administrator account. *Never hardcode or share the administrator password; if a password was ever shared in chat/documents, choose a new one in Setup-Admin.*
+- **All dates and times are strictly IST (Asia/Kolkata)** in the dashboard, student client, reports (CSV/PDF/XLSX), semester archives/manifests and session/exam forms (entered times are interpreted as IST). Server/system timezone is never used for display; instants are stored in UTC internally.
+- **Admin sheet workflow:** Admin page → download the Excel sheet (combined Faculty + Students, or separate sheets) → send it to faculty/students to fill their row → upload the filled `.xlsx` in one click. The **latest uploaded sheet is followed**: new people are added (new faculty get a generated temporary password shown once to the admin), changed details are updated, and (by default) faculty/students missing from the latest sheet are deactivated — never deleted.
+- **Simple faculty dashboard:** no technical/raw details (no JSON payloads, endpoint names or IDs) — only simple cards, lists and counts in plain language. This was verified in a browser sweep of all 22 pages (admin and faculty) with zero console errors.
 
 ### Earlier laboratory modules still present in the codebase (source + tests)
 - Authentication and RBAC (admin, faculty, student roles)
@@ -279,7 +285,7 @@ Outputs `student-client\dist\KARE ULM Student Client.exe` and optionally `KARE-U
 ## 7. Tests and verification
 
 ```bash
-# Backend (last local result: 38 passed, 1 dependency deprecation warning)
+# Backend (last local result: 42 passed, 1 skipped, 1 dependency deprecation warning)
 cd backend
 PYTHONPATH=.:.deps python3 -m pytest -q
 
@@ -339,6 +345,7 @@ Backend environment variables (`.env`; see `backend/.env.example`):
 - `SECRET_KEY` (must be changed for real deployments; the packaged faculty server generates one automatically)
 - `ACCESS_TOKEN_EXPIRE_MINUTES`
 - `LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_SECONDS`, `LOGIN_LOCKOUT_SECONDS`
+- `SINGLE_ADMIN_MODE` (`true` on packaged lab installs: exactly one administrator account, created by `Setup-Admin.ps1`)
 - `PRODUCT_BUILD_ID`, `SEMESTER_START_AT`, `SEMESTER_EXPIRES_AT` (stamped per semester build; empty = start the 6-month window on first run)
 - `ARCHIVE_DIR` (local folder for finished-semester archives, default `./semester_archives`)
 - `KARE_ULM_DASHBOARD_DIR` (override the built PWA dashboard location; default auto-detected)
@@ -401,6 +408,7 @@ No hardcoded credentials or fixed lab IPs in source.
 ### Approved product roadmap (`docs/kare-ulm-design.md`)
 - Phase 1 — Foundation ✅ implemented and verified locally on Linux (branding, private About pop-up, Help page, `/api/v1` skeleton, Argon2id auth, opaque sessions, login rate limiting, RBAC, installation/settings migration, backend tests, dashboard build, live browser smoke test)
 - Semester lifecycle + always-on PWA ✅ implemented and verified locally (6-month build expiry lock, full countdown, auto-archive to local folder with verified backup/exports/manifest, one-click or new-build archive-and-reset, backend-served installable PWA, Windows/Linux auto-start scripts; Windows binaries/tasks still need a Windows machine)
+- Single administrator + IST-only + admin sheets ✅ implemented and verified locally (one-setup-admin rule, IST display everywhere incl. reports/archives/student client, downloadable faculty/student Excel sheets with one-click latest-sheet upload, simple non-technical faculty UI, admin route guards)
 - Phases 2–10 — ⏳ pending (faculty portal/academic expansion, student records/imports/student app core, LAN monitoring/sessions/events, Windows kiosk, timetable/reports/exports, semester management, vendor licence manager, installation/deployment, QA/acceptance)
 - Open decisions in `docs/kare-ulm-design.md` (owner-name spelling, copyright year behavior, support email/phone, initial student password, Windows Pro kiosk fallback, licence computer-limit policy, existing data migration details) remain to be confirmed before those phases.
 

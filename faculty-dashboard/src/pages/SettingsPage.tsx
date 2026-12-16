@@ -7,6 +7,7 @@ import { DataTable } from '../components/DataTable'
 import { StatusBadge } from '../components/StatusBadge'
 import { useAuth } from '../context/AuthContext'
 import { BRAND } from '../branding'
+import { formatDateTimeIST } from '../utils/datetime'
 
 export function SettingsPage() {
   const { user } = useAuth()
@@ -135,7 +136,6 @@ export function SettingsPage() {
             <div className="flex gap-2"><dt className="text-slate-500 w-28">Name</dt><dd>{user?.full_name}</dd></div>
             <div className="flex gap-2"><dt className="text-slate-500 w-28">Username</dt><dd>{user?.username}</dd></div>
             <div className="flex gap-2"><dt className="text-slate-500 w-28">Role</dt><dd>{user?.role}</dd></div>
-            <div className="flex gap-2"><dt className="text-slate-500 w-28">User ID</dt><dd>{user?.user_id}</dd></div>
           </dl>
         </div>
 
@@ -146,7 +146,6 @@ export function SettingsPage() {
             <div className="flex gap-2"><dt className="text-slate-500 w-28">Lab ID</dt><dd>{health?.lab_id ?? '—'}</dd></div>
             <div className="flex gap-2"><dt className="text-slate-500 w-28">Status</dt><dd>{health?.status ?? '—'}</dd></div>
             <div className="flex gap-2"><dt className="text-slate-500 w-28">Database</dt><dd>{health ? (health.database.connected ? 'SQLite connected' : 'Disconnected') : '—'}</dd></div>
-            <div className="flex gap-2"><dt className="text-slate-500 w-28">Environment</dt><dd>{health?.environment ?? '—'}</dd></div>
           </dl>
         </div>
       </div>
@@ -166,8 +165,8 @@ export function SettingsPage() {
           <dl className="text-sm space-y-1 mb-3">
             <div className="flex gap-2"><dt className="text-slate-500 w-40">Build</dt><dd>{semester.build_id} · v{semester.product_version}</dd></div>
             <div className="flex gap-2"><dt className="text-slate-500 w-40">Status</dt><dd>{semester.locked ? 'Locked (semester ended)' : 'Active'}</dd></div>
-            <div className="flex gap-2"><dt className="text-slate-500 w-40">Started</dt><dd>{semester.started_at}</dd></div>
-            <div className="flex gap-2"><dt className="text-slate-500 w-40">Ends</dt><dd>{semester.expires_at} ({semester.days_remaining} days remaining)</dd></div>
+            <div className="flex gap-2"><dt className="text-slate-500 w-40">Started</dt><dd>{formatDateTimeIST(semester.started_at)}</dd></div>
+            <div className="flex gap-2"><dt className="text-slate-500 w-40">Ends</dt><dd>{formatDateTimeIST(semester.expires_at)} ({semester.days_remaining} days remaining)</dd></div>
             <div className="flex gap-2"><dt className="text-slate-500 w-40">Archive folder</dt><dd className="break-all">{semester.archive_path ?? 'Not archived yet'}</dd></div>
           </dl>
         ) : (
@@ -190,7 +189,7 @@ export function SettingsPage() {
               <tbody>
                 {archives.map((a) => (
                   <tr key={a.folder} className="border-b border-slate-100">
-                    <td className="py-1 pr-3">{a.cycle_id ?? a.folder}<br /><span className="text-xs text-slate-400">{a.archived_at ?? ''}</span></td>
+                    <td className="py-1 pr-3">{a.cycle_id ?? a.folder}<br /><span className="text-xs text-slate-400">{a.archived_at ? formatDateTimeIST(a.archived_at) : ''}</span></td>
                     <td className="py-1 pr-3">{a.files.length}</td>
                     <td className="py-1 break-all text-xs">{a.path}</td>
                   </tr>
@@ -205,8 +204,8 @@ export function SettingsPage() {
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h3 className="font-semibold text-slate-900">Database Backups</h3>
-              <p className="text-xs text-slate-500">SQLite online backups are stored locally in the configured backup directory. Restore only stages a .restore-pending file for manual application while the server is stopped.</p>
+              <h3 className="font-semibold text-slate-900">Backups</h3>
+              <p className="text-xs text-slate-500">Backups are saved safely on this faculty PC. Download a backup any time. Preparing a restore does not change the live data.</p>
             </div>
             <button disabled={busy} className="px-4 py-2 rounded-lg bg-brand-900 text-white text-sm disabled:opacity-60" onClick={() => void createBackup()}>
               {busy ? 'Working...' : 'Create Backup Now'}
@@ -217,17 +216,16 @@ export function SettingsPage() {
               rows={backups}
               rowKey={(r, i) => String(r.id ?? i)}
               columns={[
-                { key: 'id', header: 'ID' },
                 { key: 'filename', header: 'Filename' },
                 { key: 'size_bytes', header: 'Size (bytes)' },
                 { key: 'created_by', header: 'Created By', render: (r) => String(r.created_by ?? '—') },
                 { key: 'status', header: 'Status', render: (r) => <StatusBadge value={r.status} /> },
-                { key: 'created_at', header: 'Created At', render: (r) => String(r.created_at) },
+                { key: 'created_at', header: 'Date (IST)', render: (r) => formatDateTimeIST(r.created_at) },
                 { key: 'notes', header: 'Notes', render: (r) => String(r.notes ?? '—') },
                 { key: 'actions', header: 'Actions', render: (r) => (
                   <div className="flex gap-2">
                     <button className="px-2 py-1 rounded border border-slate-300 text-xs" onClick={() => void download(r)}>Download</button>
-                    <button className="px-2 py-1 rounded border border-amber-300 text-amber-800 text-xs" onClick={() => void restore(r)}>Stage Restore</button>
+                    <button className="px-2 py-1 rounded border border-amber-300 text-amber-800 text-xs" onClick={() => void restore(r)}>Prepare restore</button>
                   </div>
                 ) },
               ]}
