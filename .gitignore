@@ -15,6 +15,7 @@ venv/
 *.db-wal
 *.restore-pending
 backups/
+semester_archives/
 
 # Node
 node_modules/

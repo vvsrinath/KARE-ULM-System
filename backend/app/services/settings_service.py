@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core import branding
 from app.models.foundation import ApplicationSetting, InstallationRecord
 
-SCHEMA_VERSION = "0005_foundation_phase1"
+SCHEMA_VERSION = "0006_semester_lifecycle"
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "university_name": branding.INSTITUTION_NAME,
@@ -21,6 +21,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "timezone": "Asia/Kolkata",
     "heartbeat_interval_seconds": 15,
     "offline_threshold_seconds": 45,
+    "semester_duration_months": 6,
     "renewal_grace_days": 0,
     "renewal_warning_days": 30,
 }

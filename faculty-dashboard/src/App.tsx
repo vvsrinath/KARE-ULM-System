@@ -3,6 +3,8 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { Brand } from './components/Brand'
 import { AboutModal } from './components/AboutModal'
+import { ConnectionBanner } from './components/ConnectionBanner'
+import { SemesterBanner, SemesterLockedScreen, useSemesterStatus } from './components/SemesterStatus'
 import { BRAND } from './branding'
 import { useAuth } from './context/AuthContext'
 import { DashboardPage } from './pages/DashboardPage'
@@ -72,6 +74,7 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
   const { user, loading, logout } = useAuth()
   const location = useLocation()
   const [aboutOpen, setAboutOpen] = useState(false)
+  const { status: semesterStatus } = useSemesterStatus()
 
   if (loading) {
     return <FullPageMessage title="Loading KARE ULM" detail="Checking your local session..." />
@@ -116,6 +119,10 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
 
       <div className="flex-1 min-w-0 flex flex-col">
         <main className="flex-1 p-6">
+          <div className="mb-4 space-y-3">
+            <ConnectionBanner />
+            {semesterStatus && !semesterStatus.locked && <SemesterBanner status={semesterStatus} />}
+          </div>
           <header className="mb-6 flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
             <div>
               <p className="text-sm text-slate-500">Offline LAN laboratory management</p>
@@ -141,7 +148,11 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
             </div>
           </header>
 
-          {children}
+          {semesterStatus?.locked ? (
+            <SemesterLockedScreen status={semesterStatus} isAdmin={user.role === 'admin'} />
+          ) : (
+            children
+          )}
         </main>
 
         <footer className="border-t border-slate-200 bg-white px-6 py-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">

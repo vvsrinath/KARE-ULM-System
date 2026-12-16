@@ -17,10 +17,17 @@ The repository contains the earlier working KARE ULM laboratory modules plus **P
 ### Approved Phase 1 — Foundation (implemented and verified)
 - **Branding and private About pop-up:** fixed KARE ULM name and official KARE logo everywhere; copyright and ownership belong exclusively to **Srinath Vatchavari Venkateshan** and are shown only in the **About** pop-up opened by clicking **About** (not on the login, dashboard, footer or other pages).
 - **Help page:** covers **Update & Maintenance**, **Renew Software**, and **Support Contact** (**Srinath Vatchavari Venkateshan**; no invented email/phone).
-- **API foundation:** `/api/v1` FastAPI skeleton with health, auth (login/me/logout/users) and installation/settings endpoints; existing `/api/*` routes remain for the earlier modules.
-- **Database foundation:** additive Alembic migration `0005_foundation_phase1` adds `auth_sessions`, `login_attempts`, `installation_records` and `application_settings`, plus persistent installation identity/default settings; existing tables/data are untouched.
+- **API foundation:** `/api/v1` FastAPI skeleton with health, auth (login/me/logout/users), installation/settings and semester endpoints; existing `/api/*` routes remain for the earlier modules.
+- **Database foundation:** additive Alembic migrations `0005_foundation_phase1` (`auth_sessions`, `login_attempts`, `installation_records`, `application_settings`) and `0006_semester_lifecycle` (`semester_cycles`), plus persistent installation identity/default settings; existing tables/data are untouched.
 - **Authentication and RBAC:** Argon2id password hashing (legacy PBKDF2 hashes are verified and rehashed on successful login), opaque random revocable bearer sessions stored server-side as SHA-256 hashes, login rate limiting, and server-side admin/faculty/student RBAC.
-- **Verification:** backend tests **30 passed**, fresh Alembic migration check through `0005_foundation_phase1`, dashboard production build passed, and a live local browser smoke test (login, private About visibility, Help page, logout revoking the server session, v1 health/installation).
+- **Verification:** backend tests **38 passed**, student client **14 passed**, faculty launcher **5 passed**, fresh Alembic migration check through `0006_semester_lifecycle`, dashboard production build passed, and live browser smoke tests (login, private About visibility, Help page, logout revoking the server session, v1 health/installation, semester expiry lock/auto-archive/reset).
+
+### Semester lifecycle + always-on local PWA (implemented and verified)
+- **One build = one 6-month semester.** The active cycle starts on first run (or at the build-stamped `SEMESTER_START_AT`) and expires 6 calendar months later; the dashboard shows the full countdown/progress bar and `GET /api/v1/health` reports `semester_days_remaining`.
+- **At expiry the old build stops:** all mutating lab APIs return HTTP `423 SEMESTER_LOCKED` (student PCs show “semester ended”); reads, exports, backups, login and recovery remain available.
+- **Old information is stored properly in a local folder:** the expired semester auto-archives to `ARCHIVE_DIR` (default `./semester_archives` beside the faculty data) as a timestamped folder with a verified SQLite backup, CSV/XLSX exports and `manifest.json` (SHA-256 checksums + row counts). Nothing is reset before that verified archive exists.
+- **Dashboard auto-reset for the new semester:** an administrator clicks **Archive & start new semester** (locked screen or Settings & Backups), or installs the new semester build (`PRODUCT_BUILD_ID` stamped by `build-faculty-server.ps1 -BuildId …`), which archives and resets automatically to a fresh semester with a new 6-month countdown. The acting admin account is preserved; everything else of the old semester lives in the archive folder.
+- **No npm/pip commands on lab PCs:** the packaged faculty server `.exe` serves the built dashboard PWA from the same origin (`http://127.0.0.1:8000`). Double-click `Start-KARE-ULM.bat` or the desktop shortcut; the installer registers automatic start at logon/startup (`Install-KARE-ULM-Autostart.ps1`, scheduled task with restart-on-failure, single-instance lock and supervisor restart loop), so when the faculty PC turns on everything reconnects by itself. The dashboard is an installable local PWA (`manifest.webmanifest` + service worker); its connection banner auto-recovers after a restart. Linux equivalents: `scripts/start-kare-ulm-linux.sh` and `deployment/linux/install-autostart.sh`.
 
 ### Earlier laboratory modules still present in the codebase (source + tests)
 - Authentication and RBAC (admin, faculty, student roles)
@@ -39,8 +46,8 @@ The repository contains the earlier working KARE ULM laboratory modules plus **P
 - Faculty/student Windows packaging sources (PyInstaller + Inno Setup scripts)
 
 **Honest limitations (details in section 10):**
-- **Later phases of `docs/kare-ulm-design.md` are not implemented yet:** six-month subscription/licence enforcement, Ed25519 `.ulic` licence files and countdown/lock UI, student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports, and the production installation/deployment workflow.
-- Windows `.exe`/installer binaries cannot be built or behavior-tested on Linux. Build scripts and installer sources are committed, but actual Windows binaries and kiosk behavior must be built and verified on Windows test machines/VMs.
+- **Later phases of `docs/kare-ulm-design.md` not implemented yet:** Ed25519 `.ulic` vendor licence files (superseded by the chosen “new software build each semester” method above), student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports. Semester expiry lock, countdown, auto-archive and reset **are** implemented.
+- Windows `.exe`/installer binaries and auto-start task behavior cannot be built or tested on Linux. Build scripts, installer, auto-start scripts and launcher logic are committed and launcher-tested, but the actual Windows binaries, scheduled-task registration and PWA install prompt must be built/verified on Windows test machines.
 - The student client displays sessions, allocation and attendance and can mark attendance. **Examination Mode is not enabled in the student client** (`features.examination_mode = false`); exam mode is managed from the faculty dashboard.
 - The packaged faculty server runs HTTP on the lab LAN; no HTTPS/TLS certificate setup is included yet.
 - Backup restore is intentionally staged as `<database>.restore-pending`; it never overwrites the live database while the server is running. Applying it is a manual, server-stopped step.
@@ -64,9 +71,9 @@ The repository contains the earlier working KARE ULM laboratory modules plus **P
 
 ### Storage and stack
 - **SQLite** (one DB per lab): WAL mode, foreign keys enforced, timestamps on core tables.
-- **SQLAlchemy 2.0** ORM + **Alembic** migrations (`0001_initial_foundation` → `0002_student_devices` → `0003_academic_students` → `0004_operations` → `0005_foundation_phase1`).
+- **SQLAlchemy 2.0** ORM + **Alembic** migrations (`0001_initial_foundation` → `0002_student_devices` → `0003_academic_students` → `0004_operations` → `0005_foundation_phase1` → `0006_semester_lifecycle`).
 - **Python 3.12+ / FastAPI / Uvicorn / Pydantic**, Argon2id (`argon2-cffi`), opaque revocable bearer sessions.
-- **React + TypeScript + Vite + Tailwind** faculty dashboard
+- **React + TypeScript + Vite + Tailwind** faculty dashboard, built as an installable local **PWA** and served same-origin by the backend (no separate static server, no npm/pip on lab PCs).
 - **PySide6 + httpx** student desktop client
 - **openpyxl / reportlab** for XLSX/PDF reports
 
@@ -241,15 +248,22 @@ End-user installation, Windows setup, and troubleshooting are in `student-client
 On a Windows build machine (Python 3.12+, Node.js 20+, optionally Inno Setup 6):
 
 ```powershell
+# Normal semester build:
 .\deployment\windows\build-faculty-server.ps1
+
+# Stamped semester build (recommended: one build per semester):
+.\deployment\windows\build-faculty-server.ps1 -BuildId "2027-S1" -SemesterStart "2027-01-05"
 ```
 
 Outputs `deployment\windows\output\KARE ULM Faculty Server.exe` and, when Inno Setup is available, `KARE-ULM-Faculty-Server-Setup.exe`. The installed app:
-- stores data in `%APPDATA%\KARE ULM\Faculty Server\`,
+- stores data in `%APPDATA%\KARE ULM\Faculty Server\` (including `semester_archives\` for finished semesters),
 - generates a random `SECRET_KEY` on first run,
-- serves the API and built dashboard from one origin,
+- serves the API, built dashboard PWA and service worker from one origin — **no npm or pip is needed on the faculty PC**,
 - adds a Windows Firewall rule for inbound TCP `8000`,
-- is a manually started console server with optional login-startup shortcut (not a Windows service).
+- **starts automatically when the PC turns on** (installer registers the `KARE ULM Faculty Server` scheduled task at logon + startup with restart-on-failure; `Install-KARE-ULM-Autostart.ps1` can be re-run any time; single-instance lock + supervisor restart loop in the launcher),
+- opens/installs as the local PWA dashboard at `http://127.0.0.1:8000/` (desktop/Start-Menu “KARE ULM Dashboard” shortcuts; browser offers *Install app*).
+
+Double-click `Start-KARE-ULM.bat` any time to start it manually. On Linux, use `scripts/start-kare-ulm-linux.sh` (start now) or `deployment/linux/install-autostart.sh` (systemd user service, auto-start on login).
 
 ### Student client
 ```powershell
@@ -265,7 +279,7 @@ Outputs `student-client\dist\KARE ULM Student Client.exe` and optionally `KARE-U
 ## 7. Tests and verification
 
 ```bash
-# Backend (last local result: 30 passed, 1 dependency deprecation warning)
+# Backend (last local result: 38 passed, 1 dependency deprecation warning)
 cd backend
 PYTHONPATH=.:.deps python3 -m pytest -q
 
@@ -275,14 +289,14 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=src:.deps .deps/bin/pytest -q
 
 # Faculty launcher/packaging helpers (last local result: 5 passed)
 cd deployment/windows/faculty
-PYTHONPATH=../../../backend:../../../backend/.deps ../../../backend/.deps/bin/pytest -q tests
+PYTHONPATH=../../../backend:../../../backend/.deps python3 -m pytest -q tests
 
 # Dashboard production build
 cd faculty-dashboard
 npm run build
 ```
 
-With a normal virtualenv, use `PYTHONPATH=. pytest -q` for backend and `QT_QPA_PLATFORM=offscreen PYTHONPATH=src pytest -q` for the student client. Backend tests cover auth/RBAC, Argon2id/legacy rehash, opaque session revocation, login rate limiting, v1 health/installation, device approval/revocation, academic/student import, sessions/allocation/attendance/exams/maintenance, monitoring overview, WebSocket authentication, reports (CSV/PDF/XLSX), and backup/staged restore.
+With a normal virtualenv, use `PYTHONPATH=. pytest -q` for backend and `QT_QPA_PLATFORM=offscreen PYTHONPATH=src pytest -q` for the student client. Backend tests cover auth/RBAC, Argon2id/legacy rehash, opaque session revocation, login rate limiting, v1 health/installation, semester expiry lock (423), verified archive (backup integrity, manifest checksums, no password hashes), archive-and-reset, new-build rollover, PWA assets, device approval/revocation, academic/student import, sessions/allocation/attendance/exams/maintenance, monitoring overview, WebSocket authentication, reports (CSV/PDF/XLSX), and backup/staged restore. A route audit confirmed every `/api/...` path used by the dashboard and student client exists on the backend (100 routes).
 
 ---
 
@@ -301,6 +315,7 @@ Public/client endpoints:
 Authenticated staff endpoints:
 - `/api/v1/auth/*` (login, logout, me, admin-only users)
 - `/api/v1/installation` (admin/faculty installation identity and application settings)
+- `/api/v1/semester/status` (public countdown/lock status), `/api/v1/semester` (admin/faculty), `POST /api/v1/semester/archive`, `GET /api/v1/semester/archives`, `POST /api/v1/semester/archive-and-reset` (admin only)
 - `/api/auth/*` (legacy compatibility: login, logout, me, users)
 - `/api/admin/*` (devices approve/revoke/list, audit logs)
 - `/api/academic/*` (departments, academic-years, semesters, class-sections, subjects, practicals, faculty-assignments, timetable)
@@ -324,6 +339,9 @@ Backend environment variables (`.env`; see `backend/.env.example`):
 - `SECRET_KEY` (must be changed for real deployments; the packaged faculty server generates one automatically)
 - `ACCESS_TOKEN_EXPIRE_MINUTES`
 - `LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_SECONDS`, `LOGIN_LOCKOUT_SECONDS`
+- `PRODUCT_BUILD_ID`, `SEMESTER_START_AT`, `SEMESTER_EXPIRES_AT` (stamped per semester build; empty = start the 6-month window on first run)
+- `ARCHIVE_DIR` (local folder for finished-semester archives, default `./semester_archives`)
+- `KARE_ULM_DASHBOARD_DIR` (override the built PWA dashboard location; default auto-detected)
 - `CORS_ORIGINS`
 - `BACKUP_DIR`
 - `HEARTBEAT_TIMEOUT_SECONDS`
@@ -357,6 +375,7 @@ No hardcoded credentials or fixed lab IPs in source.
 - Academic records and master data are deactivated rather than hard-deleted.
 - Sessions, allocations, attendance, exam, maintenance, device, and audit history are retained.
 - Backups are local SQLite snapshots.
+- **Semester archives:** at the end of a 6-month semester build the finished semester is archived to `ARCHIVE_DIR/semester-<end>-<cycle>-<timestamp>/` (verified `database-backup.db`, `students.csv`, `attendance.csv`, `users.csv` without password hashes, `computers.csv`, `sessions.csv`, `audit_logs.csv`, `devices_and_computers.xlsx`, `manifest.json` with SHA-256 checksums and row counts) **before** the active dashboard resets to a fresh semester. If archiving fails, the reset aborts and the old data stays intact.
 
 ### Backup restore (manual, server-stopped)
 1. In **Settings & Backups**, click **Stage Restore** for a backup. This creates `<database name>.restore-pending` next to the live database and validates integrity.
@@ -366,8 +385,8 @@ No hardcoded credentials or fixed lab IPs in source.
 5. Restart the server and log in.
 
 ### Known limitations
-- Approved roadmap **Phases 2–10 are pending**: subscription/licence enforcement (six-month expiry/countdown and student lock, Ed25519 `.ulic` files), student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports, and the production installation/deployment workflow.
-- Windows `.exe` installers and kiosk behavior must be built and tested on Windows with the provided scripts; they are not built or verified as binaries here.
+- Approved roadmap items still pending: Ed25519 `.ulic` vendor licence manager (replaced by the adopted new-build-per-semester method), student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports. Semester expiry lock/countdown/auto-archive/reset and always-on PWA auto-start **are** implemented.
+- Windows `.exe` installers, auto-start scheduled-task registration and kiosk behavior must be built and tested on Windows with the provided scripts; they are not built or verified as binaries here.
 - Student client examination mode is not implemented (`examination_mode: false`).
 - Plain HTTP on the lab LAN; no HTTPS/TLS setup or certificate management yet.
 - Dashboard live WebSocket currently broadcasts device heartbeat updates; other counters refresh via 15-second polling or page refresh.
@@ -381,7 +400,8 @@ No hardcoded credentials or fixed lab IPs in source.
 
 ### Approved product roadmap (`docs/kare-ulm-design.md`)
 - Phase 1 — Foundation ✅ implemented and verified locally on Linux (branding, private About pop-up, Help page, `/api/v1` skeleton, Argon2id auth, opaque sessions, login rate limiting, RBAC, installation/settings migration, backend tests, dashboard build, live browser smoke test)
-- Phases 2–10 — ⏳ pending (faculty portal/academic expansion, student records/imports/student app core, LAN monitoring/sessions/events, Windows kiosk, timetable/reports/exports, semester management, subscription/licensing, installation/deployment, QA/acceptance)
+- Semester lifecycle + always-on PWA ✅ implemented and verified locally (6-month build expiry lock, full countdown, auto-archive to local folder with verified backup/exports/manifest, one-click or new-build archive-and-reset, backend-served installable PWA, Windows/Linux auto-start scripts; Windows binaries/tasks still need a Windows machine)
+- Phases 2–10 — ⏳ pending (faculty portal/academic expansion, student records/imports/student app core, LAN monitoring/sessions/events, Windows kiosk, timetable/reports/exports, semester management, vendor licence manager, installation/deployment, QA/acceptance)
 - Open decisions in `docs/kare-ulm-design.md` (owner-name spelling, copyright year behavior, support email/phone, initial student password, Windows Pro kiosk fallback, licence computer-limit policy, existing data migration details) remain to be confirmed before those phases.
 
 ### Earlier module baseline (kept and extended)

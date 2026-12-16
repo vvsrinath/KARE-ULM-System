@@ -6,6 +6,7 @@ from app.models.foundation import (
     LoginAttempt,
 )
 from app.models.lab import Lab
+from app.models.semester import SemesterCycle
 from app.models.user import Role, User
 from app.models.system import SystemSetting, AuditLog
 from app.models.academic import (
@@ -36,6 +37,7 @@ from app.models.operations import (
 
 __all__ = [
     "Lab",
+    "SemesterCycle",
     "ApplicationSetting",
     "AuthSession",
     "InstallationRecord",

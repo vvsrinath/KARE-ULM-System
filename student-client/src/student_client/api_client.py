@@ -72,6 +72,9 @@ class ClientApi:
     def config(self) -> dict[str, Any]:
         return self._request("GET", "/api/client/config")
 
+    def semester_status(self) -> dict[str, Any]:
+        return self._request("GET", "/api/v1/semester/status")
+
     def enroll(
         self,
         *,

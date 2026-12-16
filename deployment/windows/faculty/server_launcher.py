@@ -13,11 +13,14 @@ This script is bundled by ``build-faculty-server.ps1`` into
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import secrets
 import shutil
 import sys
 import threading
+import time
+import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -176,6 +179,65 @@ def bootstrap_admin() -> int:
     return int(bootstrap_main([]) or 0)
 
 
+_INSTANCE_LOCK_HANDLE = None
+
+
+def acquire_instance_lock(data_dir: Path):
+    """Ensure only one KARE ULM server runs per faculty PC (auto-start safe)."""
+    global _INSTANCE_LOCK_HANDLE
+    lock_path = data_dir / "server.lock"
+    handle = lock_path.open("a+", encoding="utf-8")
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (OSError, BlockingIOError):
+        handle.close()
+        return None
+    handle.write("running\n")
+    handle.flush()
+    _INSTANCE_LOCK_HANDLE = handle
+    return handle
+
+
+def server_already_running(host: str, port: int) -> bool:
+    probe_host = "127.0.0.1" if host in {"0.0.0.0", "::", ""} else host
+    try:
+        with urllib.request.urlopen(f"http://{probe_host}:{port}/api/v1/health", timeout=2) as response:
+            return response.status == 200 and b"KARE" in response.read()
+    except Exception:
+        return False
+
+
+def semester_action(action: str, *, build_id: str = "") -> int:
+    """Print semester status, or archive + start a new semester build."""
+    from app.database.seed import ensure_default_lab
+    from app.database.session import Base, SessionLocal, engine
+    from app.services import auth_service, semester_service, settings_service
+
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        ensure_default_lab(db)
+        settings_service.ensure_installation(db)
+        auth_service.ensure_roles(db)
+        semester_service.ensure_active_cycle(db)
+        if action == "status":
+            print(json.dumps(semester_service.get_status(db), indent=2))
+            return 0
+        result = semester_service.archive_and_start_new_cycle(
+            db, new_build_id=build_id or None
+        )
+        print(f"Semester archived to: {result['archive_path']}")
+        print(f"New semester cycle: {result['new_cycle_id']} (build {result['status']['build_id']})")
+        print(f"New semester ends: {result['status']['expires_at']}")
+        return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="kare-ulm-faculty", description=APP_NAME)
     parser.add_argument("--host", help="Bind address (default from .env / API_HOST)")
@@ -183,6 +245,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-browser", action="store_true", help="Do not open the dashboard")
     parser.add_argument("--bootstrap-admin", action="store_true", help="Create/update an admin account")
     parser.add_argument("--check", action="store_true", help="Print install information and exit")
+    parser.add_argument("--no-restart", action="store_true", help="Exit instead of supervising/restarting the server")
+    parser.add_argument("--build-id", default="", help="Semester build ID stamped into this build (e.g. 2027-S1)")
+    parser.add_argument("--semester-start", default="", help="Semester start date/time (ISO) stamped into this build")
+    parser.add_argument("--semester-status", action="store_true", help="Print semester status JSON and exit")
+    parser.add_argument("--archive-and-reset", action="store_true", help="Archive current semester and start a new one, then exit")
     return parser
 
 
@@ -206,6 +273,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.bootstrap_admin:
         return bootstrap_admin()
 
+    # Stamp this build's semester identity before app settings are imported.
+    if args.build_id:
+        os.environ["PRODUCT_BUILD_ID"] = args.build_id
+    if args.semester_start:
+        os.environ["SEMESTER_START_AT"] = args.semester_start
+
+    if args.semester_status:
+        return semester_action("status", build_id=args.build_id)
+    if args.archive_and_reset:
+        return semester_action("reset", build_id=args.build_id)
+
     app = build_app()
 
     from app.core.config import settings
@@ -223,6 +301,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         return 0
 
+    if acquire_instance_lock(data_dir) is None:
+        print("KARE ULM Faculty Server is already running on this PC.")
+        if not args.no_browser:
+            browser_host = "127.0.0.1" if host in {"0.0.0.0", "::"} else host
+            webbrowser.open(f"http://{browser_host}:{port}/")
+        return 0
+
     if not args.no_browser:
         browser_host = "127.0.0.1" if host in {"0.0.0.0", "::"} else host
         threading.Timer(
@@ -231,8 +316,19 @@ def main(argv: list[str] | None = None) -> int:
             args=(f"http://{browser_host}:{port}/",),
         ).start()
 
-    uvicorn.run(app, host=host, port=port, log_level="info")
-    return 0
+    # Supervise: if the server exits unexpectedly, restart it automatically
+    # so the dashboard (and student PCs) reconnect after a PC restart/crash.
+    while True:
+        try:
+            uvicorn.run(app, host=host, port=port, log_level="info")
+        except KeyboardInterrupt:
+            return 0
+        except Exception as exc:  # noqa: BLE001 - supervisor must keep logging
+            print(f"KARE ULM server exited with error: {exc}", file=sys.stderr)
+        if args.no_restart or server_already_running(host, port):
+            return 0
+        print("KARE ULM server restarting in 2 seconds…")
+        time.sleep(2)
 
 
 if __name__ == "__main__":

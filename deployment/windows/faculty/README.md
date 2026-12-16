@@ -87,7 +87,11 @@ Prerequisites on a Windows build machine:
 From the repository root in PowerShell:
 
 ```powershell
+# Normal build:
 .\deployment\windows\build-faculty-server.ps1
+
+# One stamped build per semester (recommended):
+.\deployment\windows\build-faculty-server.ps1 -BuildId "2027-S1" -SemesterStart "2027-01-05"
 ```
 
 Outputs:
@@ -95,7 +99,17 @@ Outputs:
 - `deployment\windows\output\KARE ULM Faculty Server.exe`
 - `deployment\windows\output\KARE-ULM-Faculty-Server-Setup.exe` when Inno Setup is installed
 
-The script builds the dashboard with `npm run build`, then bundles the API, migrations, admin bootstrap CLI, and dashboard into one executable. No Python or Node.js is required on the faculty computer after installation.
+The script builds the dashboard with `npm run build`, then bundles the API, migrations, admin bootstrap CLI, and dashboard (PWA) into one executable. No Python, Node.js, npm or pip is required on the faculty computer after installation.
+
+## Always-on after installation (no commands to run)
+
+- The installer registers automatic start when the PC turns on (scheduled task at logon + startup, restart-on-failure). Re-run any time:
+  `powershell -ExecutionPolicy Bypass -File .\Install-KARE-ULM-Autostart.ps1`
+- Double-click `Start-KARE-ULM.bat` to start manually and open the dashboard.
+- The launcher is single-instance and supervises/restarts the server automatically; student PCs reconnect on their own.
+- The dashboard at `http://127.0.0.1:8000/` is an installable local **PWA** (browser *Install app* prompt; desktop shortcuts are created by the installer/auto-start script).
+- Each semester build stops after 6 months, auto-archives the finished semester to `semester_archives\` beside the faculty data (verified backup + exports + manifest), and the new semester build (or the dashboard’s *Archive & start new semester* button) resets to a fresh semester.
+- Useful build flags: `--semester-status` (print countdown/lock JSON), `--archive-and-reset` (archive + start new semester), `--build-id <id>`, `--semester-start <ISO date>`, `--no-restart`, `--no-browser`.
 
 ## Standalone source run (not packaged)
 

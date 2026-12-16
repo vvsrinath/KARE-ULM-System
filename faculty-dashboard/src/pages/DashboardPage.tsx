@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Brand } from '../components/Brand'
 import { BRAND } from '../branding'
 import { api } from '../services/api'
-import type { Health, MonitoringOverview } from '../types/api'
+import type { Health, MonitoringOverview, SemesterStatus } from '../types/api'
 import { ErrorBanner } from '../components/ErrorBanner'
 import { useAuth } from '../context/AuthContext'
 
@@ -12,6 +12,7 @@ export function DashboardPage() {
   const [healthError, setHealthError] = useState('')
   const [overview, setOverview] = useState<MonitoringOverview | null>(null)
   const [overviewError, setOverviewError] = useState('')
+  const [semester, setSemester] = useState<SemesterStatus | null>(null)
 
   useEffect(() => {
     fetch('/api/v1/health')
@@ -28,6 +29,9 @@ export function DashboardPage() {
     api.get<MonitoringOverview>('/api/operations/monitoring/overview')
       .then(setOverview)
       .catch((e: unknown) => setOverviewError(e instanceof Error ? e.message : 'Failed to load monitoring overview'))
+    api.semesterStatus()
+      .then(setSemester)
+      .catch(() => setSemester(null))
   }, [user])
 
   const cards = [
@@ -36,6 +40,12 @@ export function DashboardPage() {
     { label: 'Database', value: health ? (health.database.connected ? 'Connected (SQLite)' : 'Disconnected') : '—' },
     { label: 'Lab ID', value: health?.lab_id ?? '—' },
     { label: 'Environment', value: health?.environment ?? '—' },
+    ...(semester
+      ? [{
+          label: 'Semester remaining',
+          value: semester.locked ? 'Expired' : `${semester.days_remaining} days (${semester.progress_percent.toFixed(0)}% elapsed)`,
+        }]
+      : []),
   ]
 
   const overviewCards: { label: string; value: string | number }[] = overview ? [

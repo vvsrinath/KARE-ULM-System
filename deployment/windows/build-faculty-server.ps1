@@ -1,3 +1,7 @@
+param(
+    [string]$BuildId = "",
+    [string]$SemesterStart = ""
+)
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -70,6 +74,17 @@ canvas.save(r"$IconPath", format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64
     & $Python -c $IconScript
 }
 
+# Stage the env template with this semester build's identity stamped in.
+# Example: .\build-faculty-server.ps1 -BuildId "2027-S1" -SemesterStart "2027-01-05"
+$StagedEnvTemplate = Join-Path $WorkDir "faculty-server.env.example"
+Copy-Item $EnvTemplate $StagedEnvTemplate -Force
+if ($BuildId) {
+    Add-Content $StagedEnvTemplate "`nPRODUCT_BUILD_ID=$BuildId"
+}
+if ($SemesterStart) {
+    Add-Content $StagedEnvTemplate "`nSEMESTER_START_AT=$SemesterStart"
+}
+
 $PyInstallerArgs = @(
     "--noconfirm",
     "--clean",
@@ -81,7 +96,7 @@ $PyInstallerArgs = @(
     "--specpath", $WorkDir,
     "--paths", $BackendDir,
     "--add-data", "$DashboardDist;kare_ulm_dashboard",
-    "--add-data", "$EnvTemplate;.",
+    "--add-data", "$StagedEnvTemplate;.",
     "--add-data", "$Bootstrap;.",
     "--add-data", "$(Join-Path $BackendDir 'alembic.ini');.",
     "--add-data", "$(Join-Path $BackendDir 'migrations');migrations",
@@ -109,7 +124,11 @@ Write-Host "Built standalone faculty server: $OutputDir\$ExeName.exe"
 if (Test-Path $Iss) {
     $Inno = Get-Command iscc.exe -ErrorAction SilentlyContinue
     if ($Inno) {
-        & $Inno.Source $Iss
+        if ($BuildId) {
+            & $Inno.Source "/DMyBuildId=$BuildId" $Iss
+        } else {
+            & $Inno.Source $Iss
+        }
         Write-Host "Faculty installer created in deployment\windows\output"
     } else {
         Write-Host "Inno Setup iscc.exe not found. Build kare-ulm-faculty.iss with Inno Setup when available."

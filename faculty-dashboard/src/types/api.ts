@@ -28,7 +28,37 @@ export type Health = {
   system_name?: string
   environment: string
   lab_id: string
+  installation_id?: string | null
+  semester_locked?: boolean
+  semester_expires_at?: string | null
+  semester_days_remaining?: number | null
+  semester_progress_percent?: number | null
+  build_id?: string
   database: { connected: boolean; engine: string }
+}
+
+export type SemesterStatus = {
+  cycle_id: string
+  build_id: string
+  product_version: string
+  status: string
+  locked: boolean
+  started_at: string
+  expires_at: string
+  seconds_remaining: number
+  days_remaining: number
+  progress_percent: number
+  archive_path?: string | null
+  archived_at?: string | null
+}
+
+export type SemesterArchiveInfo = {
+  folder: string
+  path: string
+  cycle_id: string | null
+  archived_at: string | null
+  files: string[]
+  counts: Record<string, number>
 }
 
 export type Department = { id: number; code: string; name: string; is_active: boolean }

@@ -39,6 +39,17 @@ class Settings(BaseSettings):
     backup_dir: str = "./backups"
     heartbeat_timeout_seconds: int = 45
     product_version: str = "0.1.0"
+    # Semester lifecycle: each build serves one 6-calendar-month semester.
+    # PRODUCT_BUILD_ID is stamped into each semester build by the vendor
+    # packaging script (e.g. 2026-S2). Empty = use product_version and start
+    # the 6-month window on first run of this database.
+    product_build_id: str = ""
+    semester_duration_months: int = 6
+    semester_start_at: str = ""
+    semester_expires_at: str = ""
+    archive_dir: str = "./semester_archives"
+    auto_archive_on_expiry: bool = True
+    dashboard_dir: str = ""
     login_max_attempts: int = 5
     login_window_seconds: int = 900
     login_lockout_seconds: int = 900
@@ -56,6 +67,14 @@ class Settings(BaseSettings):
         p = Path(self.backup_dir)
         p.mkdir(parents=True, exist_ok=True)
         return p
+
+    @property
+    def effective_build_id(self) -> str:
+        return (self.product_build_id or "").strip() or self.product_version
+
+    @property
+    def archive_path(self) -> Path:
+        return Path(self.archive_dir)
 
 
 settings = Settings()

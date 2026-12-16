@@ -53,6 +53,7 @@ class MainWindow(QMainWindow):
         self.config: ClientConfig = load_config(config_file)
         self.enrollment_status = "unknown"
         self.current_session_id: int | None = None
+        self.semester_locked = False
 
         self.setMinimumWidth(720)
         self.setWindowTitle(window_title(self.config.lab_id or None))
@@ -202,6 +203,11 @@ class MainWindow(QMainWindow):
             with ClientApi(self.config.server_url) as api:
                 health = api.health()
                 client_config = api.config()
+                try:
+                    sem = api.semester_status()
+                    self.semester_locked = bool(sem.get("locked"))
+                except ApiError:
+                    self.semester_locked = bool(health.get("semester_locked"))
 
                 new_lab = str(client_config.get("lab_id") or "")
                 if new_lab and new_lab != self.config.lab_id:
@@ -226,8 +232,12 @@ class MainWindow(QMainWindow):
             self._render_enrollment()
             return
 
-        ok = str(health.get("status")) == "ok"
-        self._set_connection(f"Connected ({health.get('status', 'unknown')})" if ok else "Server degraded", ok)
+        ok = str(health.get("status")) == "ok" and not self.semester_locked
+        if self.semester_locked:
+            self._set_connection("Semester ended - this software build has stopped. Install the new semester software.", False)
+            self.session_label.setText("Semester expired - new software required")
+        else:
+            self._set_connection(f"Connected ({health.get('status', 'unknown')})" if ok else "Server degraded", ok)
         self.server_label.setText(self.config.server_url)
         lab_text = self.config.lab_id or "-"
         if client_config.get("lab_name"):
@@ -240,6 +250,13 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Last checked {datetime.now():%H:%M:%S}")
 
     def _render_session(self, data: dict[str, object]) -> None:
+        if self.semester_locked:
+            self.current_session_id = None
+            self.session_label.setText("Semester expired - new software required")
+            self.allocation_label.setText("-")
+            self.attendance_label.setText("-")
+            self.attendance_button.setEnabled(False)
+            return
         session = data.get("session")
         allocation = data.get("allocation")
         attendance = data.get("attendance")
@@ -266,7 +283,8 @@ class MainWindow(QMainWindow):
             self.attendance_label.setText("Not marked")
 
         self.attendance_button.setEnabled(
-            self.current_session_id is not None
+            not self.semester_locked
+            and self.current_session_id is not None
             and isinstance(allocation, dict)
             and not isinstance(attendance, dict)
         )

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.database.session import get_db
+from app.services import semester_service
 
 router = APIRouter(tags=["health"])
 
@@ -16,6 +17,13 @@ def health_check(db: Session = Depends(get_db)) -> dict:
     except Exception:
         db_ok = False
 
+    semester = None
+    if db_ok:
+        try:
+            semester = semester_service.get_status(db)
+        except Exception:
+            semester = None
+
     return {
         "status": "ok" if db_ok else "degraded",
         "service": settings.service_name,
@@ -26,5 +34,8 @@ def health_check(db: Session = Depends(get_db)) -> dict:
         "system_name": settings.system_name,
         "environment": settings.app_env,
         "lab_id": settings.lab_id,
+        "semester_locked": bool(semester and semester["locked"]),
+        "semester_expires_at": semester["expires_at"] if semester else None,
+        "semester_days_remaining": semester["days_remaining"] if semester else None,
         "database": {"connected": db_ok, "engine": "sqlite"},
     }

@@ -82,6 +82,7 @@ export const api = {
     }),
   me: () => request<User>('/api/v1/auth/me'),
   logout: () => request<{ message: string }>('/api/v1/auth/logout', { method: 'POST' }),
+  semesterStatus: () => request<import('../types/api').SemesterStatus>('/api/v1/semester/status'),
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }),

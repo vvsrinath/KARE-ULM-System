@@ -97,7 +97,7 @@ def test_v1_health_and_installation_are_real_and_authenticated(api_client, admin
     data = one.json()
     assert data["installation_id"] == body["installation_id"]
     assert data["lab_id"]
-    assert data["schema_version"] == "0005_foundation_phase1"
+    assert data["schema_version"] == "0006_semester_lifecycle"
     assert data["settings"]["timezone"] == "Asia/Kolkata"
 
     # Installation identity must stay persistent across requests.

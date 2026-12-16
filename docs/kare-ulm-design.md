@@ -1,6 +1,6 @@
 # KARE ULM — Architecture and Product Design
 
-**Status:** Phase 0 design approved. **Phase 1 — Foundation** is implemented in this repository and verified locally (Linux) as of 2026-12-17. Phases 2–10 and the remaining open product decisions below are pending.
+**Status:** Phase 0 design approved. **Phase 1 — Foundation** and the **semester lifecycle + always-on PWA** are implemented and verified locally (Linux) as of 2026-12-17. Phases 2–10 (except the implemented parts of Phase 8/9 noted below) and the remaining open product decisions are pending.
 
 **Product:** **KARE ULM** — Kalasalingam Academy of Research and Education (KARE), formerly Kalasalingam University (KLU) - University Lab Monitoring and Management System (ULM). Offline-first, LAN-only laboratory management and monitoring platform. Commercial model: one independent six-calendar-month licence per laboratory installation.
 
@@ -479,7 +479,8 @@ No phase is marked complete until implementation, tests, and required platform c
 - **Frontend:** React/Vite/Tailwind portal shell, login/auth guard/protected layout, About pop-up and Help page; dashboard uses `/api/v1/health` and `/api/v1/auth/*`.
 - **Verification:** backend pytest suite (30 passed), fresh Alembic migration check through `0005_foundation_phase1`, dashboard production build, and a live local browser smoke test (login, private About visibility, Help page, logout revoking the server session, v1 health/installation).
 - *Decision resolved:* evolve the existing repository in place; no destructive migration of existing lab data.
-- *Remaining for later phases:* subscription/licence enforcement and six-month countdown, student registration-number login, kiosk configuration, expanded imports/reports, Windows installers and real Windows verification. See Phases 2–10 and open decisions below.
+- *Remaining for later phases:* vendor Ed25519 licence files (superseded by the adopted new-build-per-semester method), student registration-number login, kiosk configuration, expanded imports/reports, and real Windows verification of installers/auto-start. See Phases 2–10 and open decisions below.
+- **Semester lifecycle + always-on PWA (implemented 2026-12-17):** one build = one 6-calendar-month semester (`semester_cycles`, migration `0006`); full countdown/progress in portal, health response and student client; at expiry the build locks (`423 SEMESTER_LOCKED`, student work stopped, recovery/backup/export available) and auto-archives to the local `ARCHIVE_DIR` folder (verified SQLite backup + CSV/XLSX exports + `manifest.json` with SHA-256 checksums); admin one-click **Archive & start new semester** or a new stamped build (`PRODUCT_BUILD_ID`) archives and resets the dashboard to a fresh semester. The backend serves the built dashboard PWA same-origin; Windows installer/launcher auto-starts at PC boot/logon with supervision and single-instance lock (Linux: systemd user service / start script). No npm/pip is needed on lab PCs.
 
 ### Phase 2 — Faculty Portal and Academic Management
 - Admin/faculty dashboards, departments, classes, sections, subjects, semesters, faculty assignments, timetable; faculty scoping enforced server-side; UI CRUD with soft deactivation; tests.
@@ -500,7 +501,8 @@ No phase is marked complete until implementation, tests, and required platform c
 - Semester creation/activation, imports for students/faculty/classes/subjects/schedules, enrollment/assignment updates, historical preservation, export/import round-trip and rollover tests.
 
 ### Phase 8 — Subscription and Licensing
-- Vendor Licence Manager CLI/GUI, Ed25519 signing, public-key verification in backend, installation identity, six-calendar-month arithmetic, states, computer limit, offline `.ulic` import/renewal/suspend/revoke, grace period, six-month progress/countdown in portal and student screens, `SUBSCRIPTION_LOCKED` enforcement (students blocked; admin/faculty renewal/backup/export remain), clock rollback guard, portal subscription UI, tests including expiry-boundary, countdown, impersonation/tamper cases.
+- **Implemented via the adopted semester-build method (2026-12-17):** installation identity, six-calendar-month arithmetic, active/locked/archived/superseded states, full progress/countdown in portal + health + student client, `SEMESTER_LOCKED` enforcement (students blocked; admin/faculty archive/backup/export remain), automatic verified archive to a local folder, archive-and-reset to a fresh semester, new-build rollover via stamped `PRODUCT_BUILD_ID`, portal semester UI (banner, locked screen, Settings & Backups), and tests for expiry-boundary, lock, archive integrity, failed-archive abort, reset and rollover.
+- *Still pending:* Vendor Licence Manager CLI/GUI, Ed25519 signing/public-key verification, offline `.ulic` import/renewal/suspend/revoke, licence computer limit, grace period, clock rollback guard, impersonation/tamper tests.
 
 ### Phase 9 — Installation and Deployment
 - PyInstaller builds, Inno Setup faculty/student installers, Task Scheduler supervisor/startup/firewall, first-run wizard, student kiosk stage integration, upgrade/migration path, removal/rollback, unsigned/signed installer documentation, Windows build verification.

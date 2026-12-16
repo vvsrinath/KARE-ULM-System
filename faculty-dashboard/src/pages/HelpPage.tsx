@@ -32,25 +32,27 @@ export function HelpPage() {
             <li>Record computer issues in Maintenance and resolve them after the physical work is complete.</li>
           </ul>
           <p className="text-xs text-slate-500">
-            Application updates are separate from subscription renewal. Renewal does not require reinstalling
-            the software.
+            A new semester uses the new semester software build. The finished semester’s data is archived
+            to its local folder first, so nothing is lost when the dashboard resets.
           </p>
         </HelpCard>
 
         <HelpCard title="Renew Software">
           <p>
-            Each laboratory installation has its own six-calendar-month subscription. When the subscription
-            expires, student access is locked while administrator and faculty recovery, backups, exports and
-            renewal access remain available.
+            Each semester’s KARE ULM software build runs for six calendar months. When the semester ends,
+            the old build stops student work and that semester is finished — a <strong>new semester
+            software build</strong> is supplied for the next semester.
           </p>
           <ol className="list-decimal pl-5 space-y-2">
-            <li>Contact support to request renewal for this laboratory.</li>
-            <li>Receive the signed renewal licence file through the approved offline method.</li>
-            <li>An administrator imports the renewal file from the subscription settings area.</li>
-            <li>Verify the new expiry date and the computer limit before distributing the renewed status to student PCs.</li>
+            <li>Student PCs stop working automatically at semester expiry; the dashboard shows the locked semester screen.</li>
+            <li>The finished semester is automatically archived to a local folder on the faculty PC (verified database backup, CSV/XLSX exports and manifest with checksums), so the old information is stored properly and never deleted.</li>
+            <li>Install the new semester KARE ULM software, or an administrator clicks <em>Archive &amp; start new semester</em> in Settings &amp; Backups.</li>
+            <li>The dashboard resets to a fresh semester and a new 6-month countdown begins.</li>
           </ol>
           <p className="text-xs text-slate-500">
-            No internet connection is required on the laboratory computers for renewal.
+            No internet, npm or pip commands are needed on the lab computers. The faculty PC starts
+            KARE ULM automatically when switched on, and the dashboard opens as the installed local
+            PWA application.
           </p>
         </HelpCard>
       </div>

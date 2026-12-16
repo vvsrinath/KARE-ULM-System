@@ -1,3 +1,6 @@
+#ifndef MyBuildId
+#define MyBuildId ""
+#endif
 #define AppName "KARE ULM Faculty Server"
 #define AppVersion "0.1.0"
 #define AppExe "KARE ULM Faculty Server.exe"
@@ -25,24 +28,28 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
-Name: "startatlogin"; Description: "Start the faculty server when this user logs in"; GroupDescription: "Startup:"
+Name: "startatlogin"; Description: "Start automatically when this PC turns on (recommended)"; GroupDescription: "Startup:"
 
 [Files]
 Source: "..\output\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\faculty\faculty-server.env.example"; DestDir: "{app}"; DestName: "faculty-server.env.example"; Flags: ignoreversion
+Source: "..\faculty\Install-KARE-ULM-Autostart.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\faculty\Remove-KARE-ULM-Autostart.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\faculty\Start-KARE-ULM.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\faculty\README.md"; DestDir: "{app}"; DestName: "README.txt"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--build-id {#MyBuildId}"
 Name: "{group}\Setup admin account"; Filename: "{app}\{#AppExe}"; Parameters: "--bootstrap-admin"
-Name: "{group}\{#AppName} (no browser)"; Filename: "{app}\{#AppExe}"; Parameters: "--no-browser"
+Name: "{group}\{#AppName} (no browser)"; Filename: "{app}\{#AppExe}"; Parameters: "--no-browser --build-id {#MyBuildId}"
 Name: "{group}\Read me"; Filename: "{app}\README.txt"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
-Name: "{userstartup}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--no-browser"; Tasks: startatlogin
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--build-id {#MyBuildId}"; Tasks: desktopicon
+Name: "{userstartup}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--no-browser --build-id {#MyBuildId}"; Tasks: startatlogin
 
 [Run]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#FirewallRule}"" dir=in action=allow protocol=TCP localport=8000"; Flags: runhidden; StatusMsg: "Allowing lab LAN access on TCP port 8000..."
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\Install-KARE-ULM-Autostart.ps1"" -ExePath ""{app}\{#AppExe}"""; Flags: runhidden waituntilterminated; Tasks: startatlogin; StatusMsg: "Registering automatic start when this PC turns on..."
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#FirewallRule}"""; Flags: runhidden
