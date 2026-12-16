@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Brand } from '../components/Brand'
 import { BRAND } from '../branding'
+import { greetingIST, todayISTLong } from '../utils/datetime'
 import { api } from '../services/api'
 import type { Health, MonitoringOverview, SemesterStatus } from '../types/api'
 import { ErrorBanner } from '../components/ErrorBanner'
@@ -58,12 +58,11 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <Brand variant="page" />
-
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-brand-800">{BRAND.shortName}</p>
-        <h2 className="text-xl font-semibold text-slate-900 mt-1">Faculty Dashboard</h2>
-        <p className="text-xs text-slate-500 mt-1">{BRAND.fullName}</p>
+        <h2 className="text-2xl font-semibold tracking-tight text-slate-900">
+          {greetingIST()}, {(user?.full_name || user?.username || '').split(' ')[0]}
+        </h2>
+        <p className="mt-1 text-sm text-slate-500">Here is your laboratory at a glance for {todayISTLong()}.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">

@@ -32,18 +32,20 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
-        <div className="flex justify-center mb-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-3">
-            <img src="/kare-logo.png" alt="Kalasalingam Academy of Research and Education logo" className="h-16 w-auto object-contain" />
-          </div>
+    <div className="flex min-h-screen items-center justify-center bg-[#eef1f6] p-4">
+      <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="mb-6 flex justify-center">
+          <img
+            src="/kare-logo.png"
+            alt="Kalasalingam Academy of Research and Education logo"
+            className="block h-auto w-full max-w-[340px] object-contain"
+          />
         </div>
-        <div className="text-center mb-6">
-          <p className="text-xs font-semibold uppercase tracking-widest text-brand-800">{BRAND.institution}</p>
-          <p className="text-xs text-slate-500 mt-1">{BRAND.formerName}</p>
-          <h1 className="text-xl font-semibold text-slate-900 mt-3">{BRAND.system}</h1>
-          <p className="text-sm text-slate-600 mt-2">Sign in with your KARE ULM account to manage laboratory operations.</p>
+        <div className="mb-6 text-center">
+          <h1 className="text-lg font-semibold text-slate-900">{BRAND.system}</h1>
+          <p className="mt-1 text-sm text-slate-600">{BRAND.institution}</p>
+          <p className="text-xs text-slate-500">{BRAND.formerName}</p>
+          <p className="mt-3 text-sm text-slate-500">Sign in to manage your laboratory.</p>
         </div>
 
         <ErrorBanner message={error} />

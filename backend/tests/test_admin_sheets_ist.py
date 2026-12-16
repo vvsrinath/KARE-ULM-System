@@ -192,6 +192,14 @@ def test_sheet_upload_creates_updates_and_deactivates(api_client, admin_headers,
         assert by_reg[reg2]["is_active"] is False
 
 
+def test_admin_restart_endpoint_requires_admin_and_is_safe_without_supervisor(api_client, admin_headers):
+    res = api_client.post("/api/v1/admin/restart", headers=admin_headers)
+    assert res.status_code == 200, res.text
+    # TestClient has no supervisor server attached: must not kill the process.
+    assert res.json()["restart_scheduled"] is False
+    assert api_client.post("/api/v1/admin/restart").status_code == 401
+
+
 def test_last_admin_cannot_be_demoted_or_deactivated(api_client, admin_headers):
     if _admin_count() != 1:
         pytest.skip("Shared test database already has multiple admins; last-admin rule needs a fresh DB")

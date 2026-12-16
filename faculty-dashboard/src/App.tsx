@@ -5,6 +5,7 @@ import { Brand } from './components/Brand'
 import { AboutModal } from './components/AboutModal'
 import { ConnectionBanner } from './components/ConnectionBanner'
 import { SemesterBanner, SemesterLockedScreen, useSemesterStatus } from './components/SemesterStatus'
+import { todayISTLong } from './utils/datetime'
 import { BRAND } from './branding'
 import { useAuth } from './context/AuthContext'
 import { DashboardPage } from './pages/DashboardPage'
@@ -34,30 +35,51 @@ import {
 } from './pages/AcademicPages'
 
 type NavItem = { label: string; path: string; adminOnly?: boolean }
+type NavGroup = { title: string; items: NavItem[] }
 
-const nav: NavItem[] = [
-  { label: 'Dashboard', path: '/' },
-  { label: 'Sessions', path: '/sessions' },
-  { label: 'PC Allocation', path: '/pc-allocation' },
-  { label: 'Attendance', path: '/attendance' },
-  { label: 'Examination Mode', path: '/examination-mode' },
-  { label: 'Students', path: '/students' },
-  { label: 'Faculty & Users', path: '/faculty-users', adminOnly: true },
-  { label: 'Departments', path: '/departments' },
-  { label: 'Academic Years', path: '/academic-years' },
-  { label: 'Semesters', path: '/semesters' },
-  { label: 'Classes & Sections', path: '/classes-sections' },
-  { label: 'Subjects', path: '/subjects' },
-  { label: 'Practicals', path: '/practicals' },
-  { label: 'Faculty Assignments', path: '/faculty-assignments' },
-  { label: 'Timetable', path: '/timetable' },
-  { label: 'Computer Management', path: '/computer-management' },
-  { label: 'Maintenance', path: '/maintenance' },
-  { label: 'Reports', path: '/reports' },
-  { label: 'Audit Logs', path: '/audit-logs', adminOnly: true },
-  { label: 'Settings & Backups', path: '/settings', adminOnly: true },
-  { label: 'Admin', path: '/admin', adminOnly: true },
-  { label: 'Help', path: '/help' },
+const navGroups: NavGroup[] = [
+  { title: 'Home', items: [{ label: 'Dashboard', path: '/' }] },
+  {
+    title: 'Teaching',
+    items: [
+      { label: 'Sessions', path: '/sessions' },
+      { label: 'PC Allocation', path: '/pc-allocation' },
+      { label: 'Attendance', path: '/attendance' },
+      { label: 'Examination Mode', path: '/examination-mode' },
+    ],
+  },
+  {
+    title: 'People & Courses',
+    items: [
+      { label: 'Students', path: '/students' },
+      { label: 'Faculty & Users', path: '/faculty-users', adminOnly: true },
+      { label: 'Departments', path: '/departments' },
+      { label: 'Academic Years', path: '/academic-years' },
+      { label: 'Semesters', path: '/semesters' },
+      { label: 'Classes & Sections', path: '/classes-sections' },
+      { label: 'Subjects', path: '/subjects' },
+      { label: 'Practicals', path: '/practicals' },
+      { label: 'Faculty Assignments', path: '/faculty-assignments' },
+      { label: 'Timetable', path: '/timetable' },
+    ],
+  },
+  {
+    title: 'Lab',
+    items: [
+      { label: 'Computer Management', path: '/computer-management' },
+      { label: 'Maintenance', path: '/maintenance' },
+      { label: 'Reports', path: '/reports' },
+    ],
+  },
+  {
+    title: 'System',
+    items: [
+      { label: 'Admin', path: '/admin', adminOnly: true },
+      { label: 'Settings & Backups', path: '/settings', adminOnly: true },
+      { label: 'Audit Logs', path: '/audit-logs', adminOnly: true },
+      { label: 'Help', path: '/help' },
+    ],
+  },
 ]
 
 function FullPageMessage({ title, detail }: { title: string; detail: string }) {
@@ -104,33 +126,42 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
-  const visibleNav = nav.filter((item) => !item.adminOnly || user.role === 'admin')
+  const visibleGroups = navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !item.adminOnly || user.role === 'admin'),
+    }))
+    .filter((group) => group.items.length > 0)
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
-      <aside className="w-full lg:w-72 shrink-0 bg-[#0f2f66] text-white p-5 flex flex-col gap-2">
-        <Brand variant="sidebar" className="mb-4" />
-        <nav className="flex flex-col gap-1">
-          {visibleNav.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === '/'}
-              className={({ isActive }) =>
-                `px-3 py-2 rounded-lg text-sm ${isActive ? 'bg-white/15 text-white' : 'text-blue-100 hover:bg-white/10'}`
-              }
-            >
-              {item.label}
-            </NavLink>
+      <aside className="flex w-full shrink-0 flex-col bg-[#0f2f66] p-5 text-white lg:sticky lg:top-0 lg:h-screen lg:w-72">
+        <Brand variant="sidebar" className="shrink-0" />
+        <nav className="nav-scroll mt-5 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1" aria-label="Main menu">
+          {visibleGroups.map((group) => (
+            <div key={group.title}>
+              <p className="px-3 pb-1 text-[11px] font-semibold text-blue-200/70">{group.title}</p>
+              <div className="flex flex-col gap-0.5">
+                {group.items.map((item) => (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    end={item.path === '/'}
+                    className={({ isActive }) =>
+                      `rounded-lg px-3 py-2 text-sm ${isActive ? 'bg-white/15 font-medium text-white' : 'text-blue-100 hover:bg-white/10'}`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
-        <div className="mt-auto pt-6 border-t border-white/10 text-[11px] text-blue-200/80">
-          <p>{BRAND.institution}</p>
-          <p>{BRAND.formerName}</p>
-          <p className="mt-1">{BRAND.system}</p>
+        <div className="shrink-0 border-t border-white/10 pt-4">
           <button
             type="button"
-            className="mt-3 w-full rounded-md border border-white/20 px-3 py-1.5 text-left text-xs text-blue-100 hover:bg-white/10"
+            className="w-full rounded-lg border border-white/20 px-3 py-2 text-left text-xs text-blue-100 hover:bg-white/10"
             onClick={() => setAboutOpen(true)}
           >
             About
@@ -144,28 +175,22 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
             <ConnectionBanner />
             {semesterStatus && !semesterStatus.locked && <SemesterBanner status={semesterStatus} />}
           </div>
-          <header className="mb-6 flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
+          <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm text-slate-500">Offline LAN laboratory management</p>
-              <h2 className="text-2xl font-semibold text-slate-900">Laboratory Control Panel</h2>
-              <p className="mt-1 text-xs text-slate-500">{BRAND.fullName}</p>
+              <h2 className="text-xl font-semibold tracking-tight text-slate-900">Laboratory Control Panel</h2>
+              <p className="mt-0.5 text-sm text-slate-500">{todayISTLong()} · India time</p>
             </div>
-            <div className="flex flex-col items-start xl:items-end gap-2">
-              <Brand variant="header" />
-              <div className="flex items-center gap-3 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg px-4 py-2">
-                <div className="text-right">
-                  <p className="font-medium text-slate-900">{user.full_name || user.username}</p>
-                  <p className="text-xs text-slate-500">
-                    {user.username} - {user.role}
-                  </p>
-                </div>
-                <button
-                  className="px-3 py-1.5 rounded-md border border-slate-300 text-xs hover:bg-slate-50"
-                  onClick={() => void logout()}
-                >
-                  Sign out
-                </button>
+            <div className="flex items-center gap-3 self-start rounded-2xl border border-slate-200 bg-white px-4 py-2 shadow-sm sm:self-auto">
+              <div className="text-right">
+                <p className="text-sm font-medium text-slate-900">{user.full_name || user.username}</p>
+                <p className="text-xs capitalize text-slate-500">{user.role === 'admin' ? 'Administrator' : user.role}</p>
               </div>
+              <button
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                onClick={() => void logout()}
+              >
+                Sign out
+              </button>
             </div>
           </header>
 
@@ -176,12 +201,12 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
           )}
         </main>
 
-        <footer className="border-t border-slate-200 bg-white px-6 py-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <img src="/kare-logo.png" alt="KARE logo" className="h-8 w-auto" />
-            <span>{BRAND.fullName}</span>
+        <footer className="flex flex-col gap-2 border-t border-slate-200 bg-white px-6 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <img src="/kare-logo.png" alt="KARE logo" className="h-7 w-auto object-contain" />
+            <span>{BRAND.shortName} · {BRAND.institution}</span>
           </div>
-          <span>Offline - LAN only - Local laboratory data</span>
+          <span>Works offline on the lab network</span>
         </footer>
       </div>
 

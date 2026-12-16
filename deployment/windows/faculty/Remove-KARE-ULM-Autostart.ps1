@@ -2,9 +2,11 @@
 param()
 $ErrorActionPreference = "Continue"
 $TaskName = "KARE ULM Faculty Server"
-if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
-    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
-    Write-Host "Removed scheduled task '$TaskName'."
+foreach ($name in @($TaskName, "$TaskName (Startup)", "$TaskName (Logon)")) {
+    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $name -Confirm:$false
+        Write-Host "Removed scheduled task '$name'."
+    }
 }
 $Shell = New-Object -ComObject WScript.Shell
 foreach ($folder in @([Environment]::GetFolderPath("Desktop"), [Environment]::GetFolderPath("Programs"), [Environment]::GetFolderPath("Startup"))) {

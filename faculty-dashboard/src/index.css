@@ -2,4 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
-body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #f5f8ff; color: #12203a; }
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: #f4f6fa;
+  color: #16233d;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Slim, quiet scrollbar for the sidebar menu */
+.nav-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+.nav-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.nav-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+}
+.nav-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::selection {
+  background: #bcd3f7;
+}

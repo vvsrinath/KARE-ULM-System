@@ -216,8 +216,13 @@ def test_pwa_assets_exist_and_are_registered():
     assert manifest["short_name"] == "KARE ULM"
     assert manifest["display"] == "standalone"
     assert (REPO_ROOT / "faculty-dashboard" / "public" / "sw.js").exists()
+    assert (REPO_ROOT / "faculty-dashboard" / "public" / "offline.html").exists()
+    sw_text = (REPO_ROOT / "faculty-dashboard" / "public" / "sw.js").read_text(encoding="utf-8")
+    assert "kare-ulm-v5" in sw_text
+    assert "/offline.html" in sw_text
     assert (REPO_ROOT / "faculty-dashboard" / "public" / "icon-512.png").exists()
     main_tsx = (REPO_ROOT / "faculty-dashboard" / "src" / "main.tsx").read_text(encoding="utf-8")
     assert "serviceWorker" in main_tsx
+    assert "ErrorBoundary" in main_tsx
     index_html = (REPO_ROOT / "faculty-dashboard" / "index.html").read_text(encoding="utf-8")
     assert "manifest.webmanifest" in index_html

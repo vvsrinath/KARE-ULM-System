@@ -46,7 +46,7 @@ Name: "{group}\{#AppName} (no browser)"; Filename: "{app}\{#AppExe}"; Parameters
 Name: "{group}\Read me"; Filename: "{app}\README.txt"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--build-id {#MyBuildId}"; Tasks: desktopicon
-Name: "{userstartup}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--no-browser --build-id {#MyBuildId}"; Tasks: startatlogin
+Name: "{userstartup}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--build-id {#MyBuildId}"; Tasks: startatlogin
 
 [Run]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#FirewallRule}"" dir=in action=allow protocol=TCP localport=8000"; Flags: runhidden; StatusMsg: "Allowing lab LAN access on TCP port 8000..."

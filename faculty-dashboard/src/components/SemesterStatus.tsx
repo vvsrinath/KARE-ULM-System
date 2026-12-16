@@ -75,7 +75,7 @@ export function SemesterLockedScreen({ status, isAdmin }: { status: SemesterStat
         {},
       )
       setMessage(`Semester archived to ${res.archive_path}. New semester ${res.new_cycle_id} started. Signing you out…`)
-      window.setTimeout(() => window.location.assign('/login'), 1200)
+      window.setTimeout(() => window.location.replace('/login'), 1200)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Archive and reset failed')
     } finally {

@@ -316,11 +316,15 @@ def main(argv: list[str] | None = None) -> int:
             args=(f"http://{browser_host}:{port}/",),
         ).start()
 
-    # Supervise: if the server exits unexpectedly, restart it automatically
-    # so the dashboard (and student PCs) reconnect after a PC restart/crash.
+    # Supervise: if the server exits unexpectedly (or the administrator
+    # restarts it from the portal), restart it automatically so the
+    # dashboard (and student PCs) reconnect after a PC restart/crash.
     while True:
         try:
-            uvicorn.run(app, host=host, port=port, log_level="info")
+            config = uvicorn.Config(app, host=host, port=port, log_level="info")
+            server = uvicorn.Server(config)
+            app.state.uvicorn_server = server
+            server.run()
         except KeyboardInterrupt:
             return 0
         except Exception as exc:  # noqa: BLE001 - supervisor must keep logging

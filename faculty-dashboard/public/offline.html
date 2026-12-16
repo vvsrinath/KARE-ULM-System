@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f2f66">
+<title>KARE ULM</title>
+<style>
+  body { margin:0; font-family: ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif; background:#eef1f6; color:#16233d; }
+  .wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+  .card { max-width:420px; width:100%; background:#fff; border:1px solid #dfe4ee; border-radius:24px; padding:32px; text-align:center; box-shadow:0 4px 24px rgba(15,47,102,.08); }
+  img { width:100%; max-width:300px; height:auto; object-fit:contain; margin:0 auto 20px; display:block; }
+  h1 { font-size:20px; margin:0 0 8px; }
+  p { font-size:14px; color:#5b6b85; line-height:1.5; margin:0; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#f59e0b; display:inline-block; margin-right:8px; animation:pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <img src="/kare-logo.png" alt="Kalasalingam Academy of Research and Education logo">
+    <h1><span class="dot"></span>Starting KARE ULM…</h1>
+    <p>The faculty server on this PC is starting or restarting.<br>
+    This page will open automatically in a few seconds — please keep it open.</p>
+    <p style="margin-top:12px; font-size:12px;">Works on this computer only · No internet needed</p>
+  </div>
+</div>
+<script>
+  // As soon as the localhost faculty server answers, reload into the real app.
+  setInterval(function () {
+    fetch('/api/v1/health', { cache: 'no-store' })
+      .then(function (r) { if (r.ok) window.location.replace('/'); })
+      .catch(function () { /* keep waiting quietly */ });
+  }, 2000);
+</script>
+</body>
+</html>

@@ -30,23 +30,31 @@ if (-not $ExePath -or -not (Test-Path $ExePath)) {
 }
 
 $TaskName = "KARE ULM Faculty Server"
-$Action = New-ScheduledTaskAction -Execute $ExePath -Argument "--no-browser"
 $Trigger = New-ScheduledTaskTrigger -AtLogOn
 $Trigger2 = New-ScheduledTaskTrigger -AtStartup
 $Settings = New-ScheduledTaskSettingsSet -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 try {
-    Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger @($Trigger, $Trigger2) -Settings $Settings -Description "KARE ULM local faculty server (auto-start, LAN only)" -Force | Out-Null
-    Write-Host "Scheduled task '$TaskName' registered (at logon + at startup, auto-restart)."
+    # At startup (before logon): run the server headless in the background.
+    $StartupAction = New-ScheduledTaskAction -Execute $ExePath -Argument "--no-browser"
+    Register-ScheduledTask -TaskName "$TaskName (Startup)" -Action $StartupAction -Trigger $Trigger2 -Settings $Settings -Description "KARE ULM local faculty server - background service at PC startup (LAN only)" -Force | Out-Null
+    # At logon: start the server (or just open the dashboard if it is already
+    # running) so the faculty screen appears automatically when they sign in.
+    $LogonAction = New-ScheduledTaskAction -Execute $ExePath
+    Register-ScheduledTask -TaskName "$TaskName (Logon)" -Action $LogonAction -Trigger $Trigger -Settings $Settings -Description "KARE ULM faculty dashboard - opens automatically at sign-in" -Force | Out-Null
+    # Remove the legacy single task if an older install created it.
+    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
+    }
+    Write-Host "Scheduled tasks registered: '$TaskName (Startup)' (background server) and '$TaskName (Logon)' (opens dashboard), both auto-restart."
 } catch {
     Write-Warning "Scheduled task registration failed ($($_.Exception.Message)). Falling back to the Startup folder shortcut."
     $Startup = [Environment]::GetFolderPath("Startup")
     $Shell = New-Object -ComObject WScript.Shell
     $Shortcut = $Shell.CreateShortcut((Join-Path $Startup "KARE ULM Faculty Server.lnk"))
     $Shortcut.TargetPath = $ExePath
-    $Shortcut.Arguments = "--no-browser"
     $Shortcut.WorkingDirectory = Split-Path $ExePath
     $Shortcut.Save()
-    Write-Host "Startup shortcut created in $Startup"
+    Write-Host "Startup shortcut created in $Startup (starts server and opens the dashboard at sign-in)"
 }
 
 # Desktop + Start Menu shortcuts to the local PWA dashboard.

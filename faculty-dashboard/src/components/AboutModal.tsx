@@ -34,9 +34,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-2">
-              <img src="/kare-logo.png" alt="Kalasalingam Academy of Research and Education logo" className="h-14 w-auto object-contain" />
-            </div>
+            <img src="/kare-logo.png" alt="Kalasalingam Academy of Research and Education logo" className="h-12 w-auto max-w-[190px] shrink-0 object-contain" />
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-brand-800">{BRAND.shortName}</p>
               <h2 id="about-title" className="text-lg font-semibold text-slate-900">

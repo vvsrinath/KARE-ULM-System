@@ -27,7 +27,7 @@ export class ApiError extends Error {
 
 function redirectToLogin() {
   if (window.location.pathname !== '/login') {
-    window.location.assign('/login')
+    window.location.replace('/login')
   }
 }
 

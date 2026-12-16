@@ -90,7 +90,7 @@ export function SettingsPage() {
     try {
       const res = await api.post<{ archive_path: string }>('/api/v1/semester/archive-and-reset', {})
       setMessage(`Archived to ${res.archive_path}. New semester started — signing you out…`)
-      window.setTimeout(() => window.location.assign('/login'), 1200)
+      window.setTimeout(() => window.location.replace('/login'), 1200)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Archive and reset failed')
     } finally {

@@ -30,6 +30,8 @@ export function AdminPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<SheetSummary | null>(null)
+  const [resetBusy, setResetBusy] = useState(false)
+  const [resetMessage, setResetMessage] = useState('')
 
   const download = async (path: string, filename: string) => {
     setError('')
@@ -59,6 +61,55 @@ export function AdminPage() {
       setError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const resetPwa = async () => {
+    setError('')
+    setResetMessage('Resetting this app on this device…')
+    try {
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations()
+        await Promise.all(registrations.map((r) => r.unregister()))
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys()
+        await Promise.all(keys.map((k) => caches.delete(k)))
+      }
+    } catch {
+      // Cache may already be gone; reload anyway for a fresh start.
+    }
+    window.location.reload()
+  }
+
+  const resetSoftware = async () => {
+    if (!window.confirm('Reset the software? The current semester is archived to its local folder first, then the dashboard starts fresh. You will be signed out.')) return
+    setResetBusy(true)
+    setError('')
+    setResetMessage('')
+    try {
+      const res = await api.post<{ archive_path: string }>('/api/v1/semester/archive-and-reset', {})
+      setResetMessage(`Software reset complete. Previous semester saved in ${res.archive_path}. Signing you out…`)
+      window.setTimeout(() => window.location.replace('/login'), 1500)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Software reset failed')
+    } finally {
+      setResetBusy(false)
+    }
+  }
+
+  const restartServer = async () => {
+    if (!window.confirm('Restart the faculty server now? The dashboard will reconnect automatically in a few seconds.')) return
+    setResetBusy(true)
+    setError('')
+    setResetMessage('')
+    try {
+      const res = await api.post<{ message: string }>('/api/v1/admin/restart', {})
+      setResetMessage(res.message)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Restart failed')
+    } finally {
+      setResetBusy(false)
     }
   }
 
@@ -183,6 +234,41 @@ export function AdminPage() {
             )}
           </div>
         )}
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <h3 className="font-semibold text-slate-900 mb-2">3. Reset</h3>
+        <p className="text-sm text-slate-600 mb-3">
+          Administrator controls to refresh this app, reset the software (previous semester is archived first), or restart the faculty server.
+        </p>
+        {resetMessage && (
+          <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{resetMessage}</div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700"
+            onClick={() => void resetPwa()}
+          >
+            Reset PWA on this device
+          </button>
+          <button
+            disabled={resetBusy}
+            className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 disabled:opacity-60"
+            onClick={() => void resetSoftware()}
+          >
+            {resetBusy ? 'Working…' : 'Reset software (archive first)'}
+          </button>
+          <button
+            disabled={resetBusy}
+            className="rounded-lg bg-brand-900 px-4 py-2 text-sm text-white disabled:opacity-60"
+            onClick={() => void restartServer()}
+          >
+            Restart faculty server
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">
+          “Reset PWA” clears the cached app on this device only and reloads it fresh. “Reset software” archives the semester to its local folder before starting fresh. Restart works on the installed faculty PC (the server restarts itself and this page reconnects).
+        </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

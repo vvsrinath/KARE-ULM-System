@@ -35,6 +35,28 @@ export function formatDateIST(value?: string | null): string {
   return d ? dateFormatter.format(d) : '—'
 }
 
+const longDateFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: IST_TIME_ZONE,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
+export function todayISTLong(): string {
+  return longDateFormatter.format(new Date())
+}
+
+/** Friendly IST greeting: Good morning / afternoon / evening. */
+export function greetingIST(): string {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-IN', { timeZone: IST_TIME_ZONE, hour: '2-digit', hourCycle: 'h23' }).format(new Date()),
+  )
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
 /** A datetime-local input has no timezone; lab staff enter IST times, so
  * interpret the entered wall-clock time strictly as IST (+05:30). */
 export function istInputToIso(localValue: string): string {

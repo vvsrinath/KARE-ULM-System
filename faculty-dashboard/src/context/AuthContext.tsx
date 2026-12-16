@@ -61,8 +61,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(async () => {
+    // Tell the server first (best effort), then clear local state and go
+    // to the login page with replace() so Back never lands on a blank
+    // protected page. The login page is always the faculty default view
+    // when signed out.
+    const token = getToken()
     try {
-      await api.logout()
+      if (token) {
+        await fetch('/api/v1/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          keepalive: true,
+        })
+      }
     } catch {
       // Session may already have expired; continue local sign-out.
     } finally {
@@ -70,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setTokenState(null)
       setUser(null)
       setError('')
-      window.location.assign('/login')
+      window.location.replace('/login')
     }
   }, [])
 
