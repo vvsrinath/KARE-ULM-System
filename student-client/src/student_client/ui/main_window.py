@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMainWindow,
@@ -139,6 +140,29 @@ class MainWindow(QMainWindow):
         enroll_row.addWidget(self.attendance_button)
         root.addWidget(enroll_group)
 
+        student_group = QGroupBox("Student sign-in")
+        student_form = QFormLayout(student_group)
+        self.student_register_edit = QLineEdit()
+        self.student_register_edit.setPlaceholderText("Registration number")
+        self.student_register_edit.setText(self.config.student_register_no)
+        self.student_password_edit = QLineEdit()
+        self.student_password_edit.setPlaceholderText("Password")
+        self.student_password_edit.setEchoMode(QLineEdit.Password)
+        self.password_toggle_button = QPushButton("Show")
+        self.password_toggle_button.setMaximumWidth(64)
+        self.password_toggle_button.clicked.connect(self._toggle_password_visibility)
+        password_row = QHBoxLayout()
+        password_row.addWidget(self.student_password_edit, 1)
+        password_row.addWidget(self.password_toggle_button)
+        self.student_label = QLabel("Not signed in")
+        self.student_login_button = QPushButton("Sign in as student")
+        self.student_login_button.clicked.connect(self.student_sign_in)
+        student_form.addRow("Registration No", self.student_register_edit)
+        student_form.addRow("Password", password_row)
+        student_form.addRow("", self.student_login_button)
+        student_form.addRow("Student", self.student_label)
+        root.addWidget(student_group)
+
         actions = QHBoxLayout()
         refresh_button = QPushButton("Refresh status")
         refresh_button.clicked.connect(self.refresh_status)
@@ -168,6 +192,105 @@ class MainWindow(QMainWindow):
 
         self.statusBar().showMessage("Ready")
         self._set_connection("Not checked", False)
+        self._render_student()
+
+    def _toggle_password_visibility(self) -> None:
+        if self.student_password_edit.echoMode() == QLineEdit.Password:
+            self.student_password_edit.setEchoMode(QLineEdit.Normal)
+            self.password_toggle_button.setText("Hide")
+        else:
+            self.student_password_edit.setEchoMode(QLineEdit.Password)
+            self.password_toggle_button.setText("Show")
+
+    def _render_student(self) -> None:
+        register_no = (self.config.student_register_no or "").strip()
+        if self.config.student_token and register_no:
+            self.student_label.setText(f"Signed in: {register_no}")
+            self.student_login_button.setText("Sign out student")
+        else:
+            self.student_label.setText("Not signed in")
+            self.student_login_button.setText("Sign in as student")
+
+    def _prompt_new_password(self, register_no: str) -> str | None:
+        new_password, ok = QInputDialog.getText(
+            self,
+            "Choose a new password",
+            "First sign-in: choose a new password (at least 8 characters,\n"
+            "different from your registration number):",
+            QLineEdit.Password,
+        )
+        if not ok:
+            return None
+        confirm, ok = QInputDialog.getText(
+            self, "Confirm new password", "Enter the new password again:", QLineEdit.Password
+        )
+        if not ok:
+            return None
+        if len(new_password) < 8:
+            QMessageBox.warning(self, SHORT_NAME, "Password must be at least 8 characters.")
+            return None
+        if new_password != confirm:
+            QMessageBox.warning(self, SHORT_NAME, "Passwords do not match.")
+            return None
+        if new_password.strip() == register_no:
+            QMessageBox.warning(self, SHORT_NAME, "New password must be different from your registration number.")
+            return None
+        return new_password
+
+    def student_sign_in(self) -> None:
+        if self.config.student_token:
+            self.config.student_token = ""
+            self.student_password_edit.clear()
+            try:
+                save_config(self.config, self.config_file)
+            except ConfigError as exc:
+                QMessageBox.warning(self, SHORT_NAME, str(exc))
+            self._render_student()
+            self.statusBar().showMessage("Student signed out")
+            self.refresh_status()
+            return
+
+        if not self.config.is_configured:
+            QMessageBox.warning(self, SHORT_NAME, "Set the lab server first using Change server.")
+            return
+        register_no = self.student_register_edit.text().strip()
+        password = self.student_password_edit.text()
+        if not register_no or not password:
+            QMessageBox.warning(self, SHORT_NAME, "Enter your registration number and password.")
+            return
+
+        try:
+            with ClientApi(self.config.server_url) as api:
+                result = api.student_login(
+                    register_no=register_no,
+                    password=password,
+                    device_id=self.config.device_id,
+                )
+                token = str(result.get("access_token") or "")
+                if result.get("must_change_password"):
+                    new_password = self._prompt_new_password(register_no)
+                    if new_password is None:
+                        return
+                    result = api.student_change_password(
+                        token=token,
+                        current_password=password,
+                        new_password=new_password,
+                    )
+                    token = str(result.get("access_token") or token)
+        except (ApiError, ConfigError) as exc:
+            QMessageBox.warning(self, "Sign-in failed", str(exc))
+            return
+
+        self.config.student_register_no = register_no
+        self.config.student_token = token
+        self.student_password_edit.clear()
+        try:
+            save_config(self.config, self.config_file)
+        except ConfigError as exc:
+            QMessageBox.warning(self, SHORT_NAME, str(exc))
+        self._render_student()
+        self.statusBar().showMessage(f"Signed in as {register_no}")
+        self.refresh_status()
         self._render_enrollment()
 
     def _set_connection(self, text: str, ok: bool) -> None:
@@ -229,7 +352,10 @@ class MainWindow(QMainWindow):
                 session_data: dict[str, object] = {}
                 if self.enrollment_status == "approved":
                     try:
-                        session_data = api.me_session(self.config.device_id)
+                        session_data = api.me_session(
+                            self.config.device_id,
+                            token=self.config.student_token or None,
+                        )
                     except ApiError:
                         session_data = {}
         except (ApiError, ConfigError) as exc:
@@ -305,6 +431,7 @@ class MainWindow(QMainWindow):
                     device_id=self.config.device_id,
                     session_id=self.current_session_id,
                     status="present",
+                    token=self.config.student_token or None,
                 )
         except (ApiError, ConfigError) as exc:
             QMessageBox.warning(self, "Attendance failed", str(exc))

@@ -33,6 +33,8 @@ class ClientConfig:
     lab_id: str = ""
     poll_interval_seconds: int = DEFAULT_POLL_SECONDS
     app_version: str = __version__
+    student_register_no: str = ""
+    student_token: str = ""
 
     @property
     def is_configured(self) -> bool:
@@ -139,6 +141,8 @@ def load_config(path: Path | None = None) -> ClientConfig:
         lab_id=str(data.get("lab_id") or ""),
         poll_interval_seconds=poll,
         app_version=str(data.get("app_version") or __version__),
+        student_register_no=str(data.get("student_register_no") or "").strip(),
+        student_token=str(data.get("student_token") or "").strip(),
     )
 
 

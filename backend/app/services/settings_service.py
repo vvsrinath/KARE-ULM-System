@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core import branding
 from app.models.foundation import ApplicationSetting, InstallationRecord
 
-SCHEMA_VERSION = "0006_semester_lifecycle"
+SCHEMA_VERSION = "0007_student_login"
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "university_name": branding.INSTITUTION_NAME,

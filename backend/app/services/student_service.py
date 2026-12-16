@@ -212,6 +212,12 @@ def import_students(db: Session, file: UploadFile, *, actor_id: str | None = Non
 
                 _audit(db, actor_id=actor_id, action=action, entity_id=str(student.id), details=f"register_no={register_no}")
 
+                # Provision/sync the student's sign-in account (username =
+                # registration number, first password = registration number).
+                from app.services.student_auth_service import ensure_linked_user
+
+                ensure_linked_user(db, student, commit=False)
+
                 # Append enrollment row if not exists (never delete history)
                 existing_enrollment = (
                     db.query(StudentEnrollment)

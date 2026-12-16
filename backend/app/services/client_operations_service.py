@@ -47,7 +47,7 @@ def _resolve_student_for_device(db: Session, *, session_id: int, device_id: str)
     return None
 
 
-def get_me_session(db: Session, *, device_id: str) -> ClientMeSessionResponse:
+def get_me_session(db: Session, *, device_id: str, student_id: int | None = None) -> ClientMeSessionResponse:
     device = _get_enrolled_device(db, device_id)
 
     session = (
@@ -72,7 +72,7 @@ def get_me_session(db: Session, *, device_id: str) -> ClientMeSessionResponse:
         exam_mode=session.exam_mode,
     )
 
-    student_id = _resolve_student_for_device(db, session_id=session.id, device_id=device_id)
+    student_id = student_id if student_id is not None else _resolve_student_for_device(db, session_id=session.id, device_id=device_id)
     if student_id is None:
         return ClientMeSessionResponse(device_id=device_id, session=session_info, allocation=None, attendance=None)
 
@@ -105,7 +105,7 @@ def get_me_session(db: Session, *, device_id: str) -> ClientMeSessionResponse:
     return ClientMeSessionResponse(device_id=device_id, session=session_info, allocation=alloc_info, attendance=att_info)
 
 
-def mark_client_attendance(db: Session, *, device_id: str, session_id: int, status: str) -> ClientAttendanceResponse:
+def mark_client_attendance(db: Session, *, device_id: str, session_id: int, status: str, student_id: int | None = None) -> ClientAttendanceResponse:
     device = _get_enrolled_device(db, device_id)
 
     session = db.query(PracticalSession).filter(PracticalSession.id == session_id).first()
@@ -116,9 +116,10 @@ def mark_client_attendance(db: Session, *, device_id: str, session_id: int, stat
     if session.status != "active":
         raise HTTPException(status_code=409, detail="Attendance can only be marked for an active session")
 
-    student_id = _resolve_student_for_device(db, session_id=session_id, device_id=device_id)
-    if student_id is None:
+    resolved_student_id = student_id if student_id is not None else _resolve_student_for_device(db, session_id=session_id, device_id=device_id)
+    if resolved_student_id is None:
         raise HTTPException(status_code=409, detail="Cannot determine student allocation for this device; contact faculty")
+    student_id = resolved_student_id
 
     event = mark_attendance(
         db,

@@ -41,7 +41,11 @@ class ClientApi:
         if self._owns_client:
             self._client.close()
 
-    def _request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
+    def _request(self, method: str, path: str, *, token: str | None = None, **kwargs: Any) -> dict[str, Any]:
+        headers = dict(kwargs.pop("headers", {}) or {})
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        kwargs["headers"] = headers
         try:
             response = self._client.request(method, path, **kwargs)
         except httpx.RequestError as exc:
@@ -75,6 +79,21 @@ class ClientApi:
     def semester_status(self) -> dict[str, Any]:
         return self._request("GET", "/api/v1/semester/status")
 
+    def student_login(self, *, register_no: str, password: str, device_id: str) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            "/api/v1/student-auth/login",
+            json={"register_no": register_no, "password": password, "device_id": device_id},
+        )
+
+    def student_change_password(self, *, token: str, current_password: str, new_password: str) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            "/api/v1/student-auth/change-password",
+            token=token,
+            json={"current_password": current_password, "new_password": new_password},
+        )
+
     def enroll(
         self,
         *,
@@ -102,8 +121,8 @@ class ClientApi:
     def heartbeat(self, device_id: str) -> dict[str, Any]:
         return self._request("POST", f"/api/client/devices/{device_id}/heartbeat")
 
-    def me_session(self, device_id: str) -> dict[str, Any]:
-        return self._request("GET", f"/api/client/me/session?device_id={quote(device_id)}")
+    def me_session(self, device_id: str, *, token: str | None = None) -> dict[str, Any]:
+        return self._request("GET", f"/api/client/me/session?device_id={quote(device_id)}", token=token)
 
     def mark_attendance(
         self,
@@ -111,9 +130,11 @@ class ClientApi:
         device_id: str,
         session_id: int,
         status: str = "present",
+        token: str | None = None,
     ) -> dict[str, Any]:
         return self._request(
             "POST",
             "/api/client/attendance",
+            token=token,
             json={"device_id": device_id, "session_id": session_id, "status": status},
         )
