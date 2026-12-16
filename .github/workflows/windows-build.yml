@@ -105,7 +105,14 @@ jobs:
 
       - name: Build student client exe
         shell: powershell
-        run: .\deployment\windows\build-student-client.ps1
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'student-build.log'
+          & .\deployment\windows\build-student-client.ps1 *>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          $tail = (Get-Content $log -Tail 120) -join "`n"
+          Add-Content $env:GITHUB_STEP_SUMMARY "`n## Student build (last lines)`n``````text`n$tail`n``````"
+          Write-Host "student build exit code: $code"
+          exit $code
 
       - name: Check student client exe exists
         shell: powershell

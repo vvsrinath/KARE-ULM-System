@@ -44,6 +44,7 @@ canvas.save(r"$IconPath", format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64
     --name "$ExeName" `
     --icon "$IconPath" `
     --add-data "$LogoPath;student_client/ui/assets" `
+    --collect-all PySide6 `
     --paths "$SrcDir" `
     "$Main"
 
