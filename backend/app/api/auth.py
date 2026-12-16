@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.schemas.auth import LoginRequest, LoginResponse, UserCreate, UserOut, UserUpdate, UsersListResponse
-from app.security.auth import get_current_user, require_roles
+from app.security.auth import get_current_user, oauth2_scheme, require_roles
 from app.services import auth_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -29,7 +29,17 @@ async def login(request: Request, db: Session = Depends(get_db)) -> LoginRespons
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Invalid login payload: {exc}",
         ) from exc
-    return auth_service.login(db, username=username, password=password)
+    client_ip = request.client.host if request.client else None
+    return auth_service.login(db, username=username, password=password, client_ip=client_ip)
+
+
+@router.post("/logout")
+def logout(
+    token: str = Depends(oauth2_scheme),
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    return auth_service.logout(db, token=token, user=current_user)
 
 
 @router.get("/me", response_model=UserOut)

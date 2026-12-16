@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { Brand } from './components/Brand'
+import { AboutModal } from './components/AboutModal'
 import { BRAND } from './branding'
 import { useAuth } from './context/AuthContext'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
+import { HelpPage } from './pages/HelpPage'
 import { SessionsPage } from './pages/SessionsPage'
 import { PCAllocationPage } from './pages/PCAllocationPage'
 import { AttendancePage } from './pages/AttendancePage'
@@ -50,6 +53,7 @@ const nav: NavItem[] = [
   { label: 'Reports', path: '/reports' },
   { label: 'Audit Logs', path: '/audit-logs', adminOnly: true },
   { label: 'Settings & Backups', path: '/settings', adminOnly: true },
+  { label: 'Help', path: '/help' },
 ]
 
 function FullPageMessage({ title, detail }: { title: string; detail: string }) {
@@ -67,6 +71,7 @@ function FullPageMessage({ title, detail }: { title: string; detail: string }) {
 function ProtectedLayout({ children }: { children: ReactNode }) {
   const { user, loading, logout } = useAuth()
   const location = useLocation()
+  const [aboutOpen, setAboutOpen] = useState(false)
 
   if (loading) {
     return <FullPageMessage title="Loading KARE ULM" detail="Checking your local session..." />
@@ -99,6 +104,13 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
           <p>{BRAND.institution}</p>
           <p>{BRAND.formerName}</p>
           <p className="mt-1">{BRAND.system}</p>
+          <button
+            type="button"
+            className="mt-3 w-full rounded-md border border-white/20 px-3 py-1.5 text-left text-xs text-blue-100 hover:bg-white/10"
+            onClick={() => setAboutOpen(true)}
+          >
+            About
+          </button>
         </div>
       </aside>
 
@@ -121,7 +133,7 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
                 </div>
                 <button
                   className="px-3 py-1.5 rounded-md border border-slate-300 text-xs hover:bg-slate-50"
-                  onClick={logout}
+                  onClick={() => void logout()}
                 >
                   Sign out
                 </button>
@@ -140,6 +152,8 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
           <span>Offline - LAN only - Local laboratory data</span>
         </footer>
       </div>
+
+      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   )
 }
@@ -173,6 +187,7 @@ export function App() {
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/audit-logs" element={<AuditLogsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/help" element={<HelpPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </ProtectedLayout>

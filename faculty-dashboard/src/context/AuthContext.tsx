@@ -9,7 +9,7 @@ type AuthState = {
   loading: boolean
   error: string
   login: (username: string, password: string) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
   refresh: () => Promise<void>
 }
 
@@ -60,12 +60,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false)
   }, [])
 
-  const logout = useCallback(() => {
-    clearToken()
-    setTokenState(null)
-    setUser(null)
-    setError('')
-    window.location.assign('/login')
+  const logout = useCallback(async () => {
+    try {
+      await api.logout()
+    } catch {
+      // Session may already have expired; continue local sign-out.
+    } finally {
+      clearToken()
+      setTokenState(null)
+      setUser(null)
+      setError('')
+      window.location.assign('/login')
+    }
   }, [])
 
   const value = useMemo(() => ({ user, token, loading, error, login, logout, refresh }), [user, token, loading, error, login, logout, refresh])

@@ -19,7 +19,7 @@ import sys
 from app.database.seed import ensure_default_lab
 from app.database.session import Base, SessionLocal, engine
 from app.models.user import User
-from app.security.auth import hash_password
+from app.security.auth import hash_password, revoke_user_sessions
 from app.services import auth_service
 
 
@@ -54,6 +54,7 @@ def create_or_update_admin(
         user.role_id = role.id
         user.is_active = True
         db.add(user)
+        revoke_user_sessions(db, user.user_id)
     db.commit()
     db.refresh(user)
     return user

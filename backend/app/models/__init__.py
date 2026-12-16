@@ -1,4 +1,10 @@
 from app.models.device import StudentDevice
+from app.models.foundation import (
+    ApplicationSetting,
+    AuthSession,
+    InstallationRecord,
+    LoginAttempt,
+)
 from app.models.lab import Lab
 from app.models.user import Role, User
 from app.models.system import SystemSetting, AuditLog
@@ -30,6 +36,10 @@ from app.models.operations import (
 
 __all__ = [
     "Lab",
+    "ApplicationSetting",
+    "AuthSession",
+    "InstallationRecord",
+    "LoginAttempt",
     "Role",
     "User",
     "SystemSetting",

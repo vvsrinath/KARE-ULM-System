@@ -63,7 +63,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const res = await fetch(path, { ...init, headers })
   const body = await parseBody(res)
-  if (res.status === 401 && path !== '/api/auth/login') {
+  if (res.status === 401 && path !== '/api/auth/login' && path !== '/api/v1/auth/login') {
     clearToken()
     redirectToLogin()
     throw new ApiError(401, messageFromDetail(body, 'Session expired. Please sign in again.'), body)
@@ -76,11 +76,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   login: (username: string, password: string) =>
-    request<AuthResponse>('/api/auth/login', {
+    request<AuthResponse>('/api/v1/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     }),
-  me: () => request<User>('/api/auth/me'),
+  me: () => request<User>('/api/v1/auth/me'),
+  logout: () => request<{ message: string }>('/api/v1/auth/logout', { method: 'POST' }),
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }),

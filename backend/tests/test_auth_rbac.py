@@ -153,4 +153,4 @@ def test_student_role_is_denied_admin_and_academic_routes(api_client, admin_head
         row = db.query(User).filter(User.username == student["username"]).first()
         assert row is not None
         assert row.password_hash != password
-        assert row.password_hash.startswith("pbkdf2_")
+        assert row.password_hash.startswith("$argon2id$")

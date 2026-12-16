@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     backup_dir: str = "./backups"
     heartbeat_timeout_seconds: int = 45
+    product_version: str = "0.1.0"
+    login_max_attempts: int = 5
+    login_window_seconds: int = 900
+    login_lockout_seconds: int = 900
 
     @property
     def enrollment_code_required(self) -> bool:

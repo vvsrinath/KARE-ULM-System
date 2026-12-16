@@ -1,10 +1,10 @@
 """Authentication and RBAC helpers.
 
-Uses stdlib-only primitives:
-- Password hashing: PBKDF2-HMAC-SHA256 with per-password random salt.
-- Tokens: compact HMAC-SHA256 signed JSON payload (JWT-like), secret from settings.
-
-No hardcoded credentials or secrets.
+- Password hashing: Argon2id via ``argon2-cffi``; legacy PBKDF2 hashes are
+  still verified and transparently upgraded on successful login.
+- Sessions: random 256-bit opaque bearer tokens; only their SHA-256 hash is
+  stored in ``auth_sessions`` with expiry/revocation (never the raw token).
+- RBAC: admin, faculty and student roles; all checks happen server-side.
 """
 
 from __future__ import annotations
@@ -12,24 +12,39 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-import json
 import secrets
-import time
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.database.session import get_db
+from app.models.foundation import AuthSession
 from app.models.user import Role, User
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
+_password_hasher = PasswordHasher()
+
+# Legacy PBKDF2 format is retained only to verify and upgrade old local rows.
 _PBKDF2_ALGO = "sha256"
-_PBKDF2_ITERATIONS = 200_000
 _PBKDF2_SALT_BYTES = 16
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def as_utc(value: datetime) -> datetime:
+    """SQLite drops timezone info; treat stored naive datetimes as UTC."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -44,15 +59,10 @@ def _b64url_decode(data: str) -> bytes:
 def hash_password(password: str) -> str:
     if not password:
         raise ValueError("Password must not be empty")
-    salt = secrets.token_bytes(_PBKDF2_SALT_BYTES)
-    digest = hashlib.pbkdf2_hmac(_PBKDF2_ALGO, password.encode("utf-8"), salt, _PBKDF2_ITERATIONS)
-    return (
-        f"pbkdf2_{_PBKDF2_ALGO}${_PBKDF2_ITERATIONS}$"
-        f"{_b64url_encode(salt)}${_b64url_encode(digest)}"
-    )
+    return _password_hasher.hash(password)
 
 
-def verify_password(password: str, stored: str) -> bool:
+def _verify_legacy_pbkdf2(password: str, stored: str) -> bool:
     try:
         scheme, iter_str, salt_b64, digest_b64 = stored.split("$", 3)
         if scheme != f"pbkdf2_{_PBKDF2_ALGO}":
@@ -66,38 +76,68 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(candidate, expected)
 
 
-def _sign(message: bytes) -> str:
-    secret = settings.secret_key.encode("utf-8")
-    sig = hmac.new(secret, message, hashlib.sha256).digest()
-    return _b64url_encode(sig)
+def verify_password(password: str, stored: str) -> bool:
+    if not stored:
+        return False
+    if stored.startswith("$argon2"):
+        try:
+            return bool(_password_hasher.verify(stored, password))
+        except (VerifyMismatchError, VerificationError, InvalidHashError):
+            return False
+    if stored.startswith("pbkdf2_"):
+        return _verify_legacy_pbkdf2(password, stored)
+    return False
 
 
-def create_access_token(data: dict[str, Any], expires_minutes: int | None = None) -> str:
-    payload = dict(data)
+def password_needs_rehash(stored: str) -> bool:
+    if not stored.startswith("$argon2"):
+        return True
+    try:
+        return bool(_password_hasher.check_needs_rehash(stored))
+    except (InvalidHashError, VerificationError):
+        return True
+
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_user_session(db: Session, user: User, *, expires_minutes: int | None = None) -> str:
+    """Create a revocable opaque bearer session and return the raw token once."""
     minutes = settings.access_token_expire_minutes if expires_minutes is None else expires_minutes
-    payload["exp"] = int(time.time()) + minutes * 60
-    payload["iat"] = int(time.time())
-    body = _b64url_encode(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8"))
-    sig = _sign(body.encode("ascii"))
-    return f"{body}.{sig}"
+    raw_token = secrets.token_urlsafe(32)
+    session = AuthSession(
+        session_id=f"ses_{secrets.token_hex(12)}",
+        token_hash=token_hash(raw_token),
+        user_id=user.user_id,
+        expires_at=utcnow() + timedelta(minutes=minutes),
+    )
+    db.add(session)
+    db.flush()
+    return raw_token
 
 
-def decode_access_token(token: str) -> dict[str, Any]:
-    try:
-        body, sig = token.rsplit(".", 1)
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token") from exc
-    expected = _sign(body.encode("ascii"))
-    if not hmac.compare_digest(sig, expected):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token signature")
-    try:
-        payload = json.loads(_b64url_decode(body))
-    except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload") from exc
-    exp = payload.get("exp")
-    if not isinstance(exp, int) or int(time.time()) > exp:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired")
-    return payload
+def revoke_token(db: Session, token: str) -> AuthSession | None:
+    if not token:
+        return None
+    session = db.query(AuthSession).filter(AuthSession.token_hash == token_hash(token)).first()
+    if session is not None and session.revoked_at is None:
+        session.revoked_at = utcnow()
+        db.add(session)
+    return session
+
+
+def revoke_user_sessions(db: Session, user_id: str) -> int:
+    now = utcnow()
+    sessions = (
+        db.query(AuthSession)
+        .filter(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
+        .all()
+    )
+    for session in sessions:
+        session.revoked_at = now
+        db.add(session)
+    return len(sessions)
 
 
 def get_user_by_user_id(db: Session, user_id: str) -> User | None:
@@ -110,14 +150,16 @@ def get_role_name(db: Session, role_id: int) -> str | None:
 
 
 def authenticate_token(db: Session, token: str) -> User:
-    payload = decode_access_token(token)
-    user_id = payload.get("sub")
-    if not isinstance(user_id, str) or not user_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token subject")
-    user = get_user_by_user_id(db, user_id)
+    if not token or len(token) > 512:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired session")
+    session = db.query(AuthSession).filter(AuthSession.token_hash == token_hash(token)).first()
+    if session is None or session.revoked_at is not None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired session")
+    if as_utc(session.expires_at) <= utcnow():
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired")
+    user = get_user_by_user_id(db, session.user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive")
-    # Attach role_name for convenience (non-persistent attribute).
     user.role_name = get_role_name(db, user.role_id)  # type: ignore[attr-defined]
     return user
 
@@ -150,5 +192,8 @@ def authenticate_user(db: Session, username: str, password: str) -> User | None:
         return None
     if not user.is_active:
         return None
+    if password_needs_rehash(user.password_hash):
+        user.password_hash = hash_password(password)
+        db.add(user)
     user.role_name = get_role_name(db, user.role_id)  # type: ignore[attr-defined]
     return user

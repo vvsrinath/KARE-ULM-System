@@ -15,10 +15,11 @@ from app.api.monitoring import router as monitoring_router
 from app.api.operations import router as operations_router
 from app.api.reports import router as reports_router
 from app.api.students import router as students_router
+from app.api.v1.router import router as v1_router
 from app.core.config import settings
 from app.database.seed import ensure_default_lab
 from app.database.session import Base, SessionLocal, engine
-from app.services import auth_service
+from app.services import auth_service, settings_service
 
 
 @asynccontextmanager
@@ -27,6 +28,7 @@ async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
         ensure_default_lab(db)
+        settings_service.ensure_installation(db)
         auth_service.ensure_roles(db)
     yield
 
@@ -39,7 +41,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         description=description,
-        version="0.1.0",
+        version=settings.product_version,
         lifespan=lifespan,
     )
 
@@ -52,6 +54,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(health_router)
+    app.include_router(v1_router)
     app.include_router(auth_router)
     app.include_router(admin_router)
     app.include_router(academic_router)

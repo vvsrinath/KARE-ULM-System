@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
+import math
 import secrets
-from sqlalchemy.orm import Session
-from fastapi import HTTPException, status
+from datetime import timedelta
 
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models.foundation import LoginAttempt
 from app.models.system import AuditLog
 from app.models.user import Role, User
 from app.schemas.auth import LoginResponse, UserCreate, UserOut, UserUpdate
-from app.security.auth import authenticate_user, create_access_token, get_role_name, hash_password
+from app.security.auth import (
+    as_utc,
+    authenticate_user,
+    create_user_session,
+    get_role_name,
+    hash_password,
+    revoke_token,
+    revoke_user_sessions,
+    utcnow,
+)
 
 ROLE_NAMES = ("admin", "faculty", "student")
 
@@ -85,19 +99,29 @@ def update_user(db: Session, user_id: str, payload: UserUpdate, *, actor_id: str
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     changes: list[str] = []
+    revoke_sessions = False
     if payload.full_name is not None:
         user.full_name = payload.full_name.strip()
         changes.append("full_name")
     if payload.password is not None:
         user.password_hash = hash_password(payload.password)
         changes.append("password")
+        revoke_sessions = True
     if payload.role is not None:
         role = _role_by_name(db, payload.role)
-        user.role_id = role.id
-        changes.append(f"role={role.name}")
+        if user.role_id != role.id:
+            user.role_id = role.id
+            changes.append(f"role={role.name}")
+            revoke_sessions = True
     if payload.is_active is not None:
-        user.is_active = payload.is_active
-        changes.append(f"is_active={payload.is_active}")
+        if user.is_active != payload.is_active:
+            user.is_active = payload.is_active
+            changes.append(f"is_active={payload.is_active}")
+            if not payload.is_active:
+                revoke_sessions = True
+    if revoke_sessions:
+        count = revoke_user_sessions(db, user.user_id)
+        changes.append(f"sessions_revoked={count}")
     if not changes:
         return _user_to_out(db, user)
     db.add(user)
@@ -107,11 +131,51 @@ def update_user(db: Session, user_id: str, payload: UserUpdate, *, actor_id: str
     return _user_to_out(db, user)
 
 
-def login(db: Session, *, username: str, password: str) -> LoginResponse:
+def _raise_if_rate_limited(db: Session, key: str, username: str) -> None:
+    now = utcnow()
+    since = now - timedelta(seconds=settings.login_window_seconds)
+    limit = max(settings.login_max_attempts * 20, 100)
+    rows = (
+        db.query(LoginAttempt)
+        .filter(LoginAttempt.username == key, LoginAttempt.success.is_(False))
+        .order_by(LoginAttempt.id.desc())
+        .limit(limit)
+        .all()
+    )
+    recent = [row for row in rows if as_utc(row.attempted_at) >= since]
+    if len(recent) < settings.login_max_attempts:
+        return
+    latest = max(recent, key=lambda row: as_utc(row.attempted_at))
+    unlock_at = as_utc(latest.attempted_at) + timedelta(seconds=settings.login_lockout_seconds)
+    if now >= unlock_at:
+        return
+    retry_after = max(1, math.ceil((unlock_at - now).total_seconds()))
+    db.add(
+        AuditLog(
+            actor_id=username,
+            action="login_rate_limited",
+            entity_type="user",
+            entity_id=None,
+            details=f"retry_after_seconds={retry_after}",
+        )
+    )
+    db.commit()
+    raise HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail="Too many failed login attempts. Please wait and try again.",
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
+def login(db: Session, *, username: str, password: str, client_ip: str | None = None) -> LoginResponse:
     ensure_roles(db)
+    username = username.strip()
+    key = username.lower()
+    _raise_if_rate_limited(db, key, username)
     user = authenticate_user(db, username, password)
     if user is None:
         # Audit failed attempt without leaking whether user exists.
+        db.add(LoginAttempt(username=key, ip_address=client_ip, success=False))
         db.add(AuditLog(actor_id=username, action="login_failed", entity_type="user", entity_id=None, details="invalid credentials"))
         db.commit()
         raise HTTPException(
@@ -119,9 +183,26 @@ def login(db: Session, *, username: str, password: str) -> LoginResponse:
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    # Successful login resets the failed-attempt counter for this username.
+    db.query(LoginAttempt).filter(
+        LoginAttempt.username == key, LoginAttempt.success.is_(False)
+    ).delete(synchronize_session=False)
     role_name = getattr(user, "role_name", None) or get_role_name(db, user.role_id) or "unknown"
-    token = create_access_token({"sub": user.user_id, "role": role_name})
+    token = create_user_session(db, user)
     _audit(db, actor_id=user.user_id, action="login_success", entity_id=user.user_id, details=f"role={role_name}")
     db.commit()
     out = _user_to_out(db, user)
     return LoginResponse(access_token=token, token_type="bearer", user=out, role=role_name)
+
+
+def logout(db: Session, *, token: str, user: User) -> dict[str, str]:
+    revoked = revoke_token(db, token)
+    _audit(
+        db,
+        actor_id=user.user_id,
+        action="logout",
+        entity_id=user.user_id,
+        details="session revoked" if revoked is not None else "session already inactive",
+    )
+    db.commit()
+    return {"message": "Signed out"}

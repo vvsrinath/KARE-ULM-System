@@ -12,8 +12,17 @@ Each laboratory is independent: the faculty computer in that lab runs the FastAP
 
 ## 1. Current status
 
-All planned application modules are implemented in source and covered by automated tests:
+The repository contains the earlier working KARE ULM laboratory modules plus **Phase 1 — Foundation** of the approved product specification in `docs/kare-ulm-design.md`.
 
+### Approved Phase 1 — Foundation (implemented and verified)
+- **Branding and private About pop-up:** fixed KARE ULM name and official KARE logo everywhere; copyright and ownership belong exclusively to **Srinath Vatchavari Venkateshan** and are shown only in the **About** pop-up opened by clicking **About** (not on the login, dashboard, footer or other pages).
+- **Help page:** covers **Update & Maintenance**, **Renew Software**, and **Support Contact** (**Srinath Vatchavari Venkateshan**; no invented email/phone).
+- **API foundation:** `/api/v1` FastAPI skeleton with health, auth (login/me/logout/users) and installation/settings endpoints; existing `/api/*` routes remain for the earlier modules.
+- **Database foundation:** additive Alembic migration `0005_foundation_phase1` adds `auth_sessions`, `login_attempts`, `installation_records` and `application_settings`, plus persistent installation identity/default settings; existing tables/data are untouched.
+- **Authentication and RBAC:** Argon2id password hashing (legacy PBKDF2 hashes are verified and rehashed on successful login), opaque random revocable bearer sessions stored server-side as SHA-256 hashes, login rate limiting, and server-side admin/faculty/student RBAC.
+- **Verification:** backend tests **30 passed**, fresh Alembic migration check through `0005_foundation_phase1`, dashboard production build passed, and a live local browser smoke test (login, private About visibility, Help page, logout revoking the server session, v1 health/installation).
+
+### Earlier laboratory modules still present in the codebase (source + tests)
 - Authentication and RBAC (admin, faculty, student roles)
 - Academic master data (departments, academic years, semesters, class sections, subjects, practicals, faculty assignments, timetable)
 - Student records and CSV/XLSX import with enrollment records
@@ -27,12 +36,11 @@ All planned application modules are implemented in source and covered by automat
 - Reports: attendance CSV, branded PDF, devices/computers XLSX
 - Admin-only audit logs
 - Admin-only local SQLite backups (online backup API), download, and staged restore
-- Faculty Windows packaging sources (PyInstaller + Inno Setup script, manually started server app, firewall rule for TCP `8000`)
-- Student Windows packaging sources (PyInstaller + Inno Setup script)
+- Faculty/student Windows packaging sources (PyInstaller + Inno Setup scripts)
 
 **Honest limitations (details in section 10):**
-
-- Windows `.exe`/installer binaries cannot be built on Linux. The build scripts and installer sources are committed and tested at the launcher level, but the actual Windows binaries must be built on Windows.
+- **Later phases of `docs/kare-ulm-design.md` are not implemented yet:** six-month subscription/licence enforcement, Ed25519 `.ulic` licence files and countdown/lock UI, student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports, and the production installation/deployment workflow.
+- Windows `.exe`/installer binaries cannot be built or behavior-tested on Linux. Build scripts and installer sources are committed, but actual Windows binaries and kiosk behavior must be built and verified on Windows test machines/VMs.
 - The student client displays sessions, allocation and attendance and can mark attendance. **Examination Mode is not enabled in the student client** (`features.examination_mode = false`); exam mode is managed from the faculty dashboard.
 - The packaged faculty server runs HTTP on the lab LAN; no HTTPS/TLS certificate setup is included yet.
 - Backup restore is intentionally staged as `<database>.restore-pending`; it never overwrites the live database while the server is running. Applying it is a manual, server-stopped step.
@@ -56,8 +64,8 @@ All planned application modules are implemented in source and covered by automat
 
 ### Storage and stack
 - **SQLite** (one DB per lab): WAL mode, foreign keys enforced, timestamps on core tables.
-- **SQLAlchemy 2.0** ORM + **Alembic** migrations (`0001_initial_foundation` → `0002_student_devices` → `0003_academic_students` → `0004_operations`).
-- **Python 3.12+ / FastAPI / Uvicorn / Pydantic**
+- **SQLAlchemy 2.0** ORM + **Alembic** migrations (`0001_initial_foundation` → `0002_student_devices` → `0003_academic_students` → `0004_operations` → `0005_foundation_phase1`).
+- **Python 3.12+ / FastAPI / Uvicorn / Pydantic**, Argon2id (`argon2-cffi`), opaque revocable bearer sessions.
 - **React + TypeScript + Vite + Tailwind** faculty dashboard
 - **PySide6 + httpx** student desktop client
 - **openpyxl / reportlab** for XLSX/PDF reports
@@ -70,17 +78,17 @@ All planned application modules are implemented in source and covered by automat
 kare-ulm/
 ├── backend/                     # FastAPI backend
 │   ├── app/
-│   │   ├── api/                 # auth, admin, academic, students, operations, client, reports, backups, monitoring, health
+│   │   ├── api/                 # legacy /api routes + /api/v1 (health, auth, installation)
 │   │   ├── core/                # settings and official branding constants
-│   │   ├── models/              # SQLAlchemy models (academic, operations, devices, users, system)
+│   │   ├── models/              # SQLAlchemy models (foundation, academic, operations, devices, users, system)
 │   │   ├── schemas/             # Pydantic schemas
-│   │   ├── services/            # business logic, audit logging, reports, backups
-│   │   ├── security/            # PBKDF2 password hashing, HMAC-signed tokens, RBAC dependencies
+│   │   ├── services/            # business logic, auth, settings, audit logging, reports, backups
+│   │   ├── security/            # Argon2id hashing, opaque hashed sessions, RBAC dependencies
 │   │   ├── database/            # engine/session/Base, default lab seeding
 │   │   ├── monitoring/          # WebSocket broadcast manager
 │   │   └── main.py              # FastAPI app entry and router wiring
-│   ├── migrations/versions/     # Alembic migrations 0001–0004
-│   ├── tests/                   # pytest tests (24 passing)
+│   ├── migrations/versions/     # Alembic migrations 0001–0005
+│   ├── tests/                   # pytest tests (30 passing)
 │   ├── bootstrap_admin.py       # interactive/env-driven first admin creation (no default credentials)
 │   ├── .env.example
 │   └── requirements.txt
@@ -89,8 +97,8 @@ kare-ulm/
 │   ├── src/
 │   │   ├── branding.ts
 │   │   ├── context/AuthContext.tsx
-│   │   ├── components/          # Brand, DataTable, CrudPage, FormFields, StatusBadge, etc.
-│   │   ├── pages/               # Login, Dashboard, Sessions, PC Allocation, Attendance, Exam Mode,
+│   │   ├── components/          # Brand, AboutModal, DataTable, CrudPage, FormFields, StatusBadge, etc.
+│   │   ├── pages/               # Login, Dashboard, Help, Sessions, PC Allocation, Attendance, Exam Mode,
 │   │   │                        # Maintenance, Students, Faculty & Users, academic pages, Computer Management,
 │   │   │                        # Reports, Audit Logs, Settings & Backups
 │   │   ├── services/api.ts
@@ -108,6 +116,7 @@ kare-ulm/
 │   ├── installer/               # Inno Setup scripts (student + faculty)
 │   └── faculty/                 # server_launcher.py, env template, launcher tests, README
 ├── docs/architecture.md
+├── docs/kare-ulm-design.md      # approved architecture and phased product design
 ├── .gitignore
 └── README.md
 ```
@@ -117,13 +126,21 @@ kare-ulm/
 ## 4. Features implemented
 
 ### Authentication and RBAC
-- Password hashing with stdlib PBKDF2-HMAC-SHA256 (random per-password salt, 200,000 iterations).
-- HMAC-SHA256 signed, expiring bearer tokens using `SECRET_KEY`; no third-party JWT dependency.
-- Roles: `admin`, `faculty`, `student`.
-- `POST /api/auth/login` accepts both JSON `{username, password}` and OAuth2 form-encoded payloads.
-- Admin-only user management (`/api/auth/users`); admin/faculty device approval and revocation; admin-only audit logs and backups; admin/faculty academic reads and reports; academic and operations writes are admin-only (session/allocation/attendance/exam/maintenance operations allow admin/faculty as implemented in the operations API). See route dependencies for exact role checks.
-- Failed logins and actions are audit logged.
+- Password hashing with **Argon2id** (`argon2-cffi`); legacy PBKDF2-HMAC-SHA256 hashes from earlier databases are verified and transparently rehashed to Argon2id on successful login.
+- **Opaque, expiring, revocable bearer sessions** (`secrets.token_urlsafe(32)`): only the SHA-256 token hash is stored in `auth_sessions`; logout, password changes, role changes and deactivation revoke sessions.
+- **Login rate limiting:** configurable failed-attempt threshold/window/lockout (`LOGIN_MAX_ATTEMPTS=5`, `LOGIN_WINDOW_SECONDS=900`, `LOGIN_LOCKOUT_SECONDS=900`), returning HTTP `429` with `Retry-After` and audit logging.
+- Roles: `admin`, `faculty`, `student`, enforced server-side by RBAC dependencies.
+- `POST /api/auth/login` and `POST /api/v1/auth/login` accept both JSON `{username, password}` and OAuth2 form-encoded payloads; `/api/v1/auth/me` and `/api/v1/auth/logout` are available.
+- Admin-only user management (`/api/auth/users` and `/api/v1/auth/users`); admin/faculty device approval and revocation; admin-only audit logs and backups; admin/faculty academic reads and reports; academic and operations writes are admin-only (session/allocation/attendance/exam/maintenance operations allow admin/faculty as implemented in the operations API). See route dependencies for exact role checks.
+- Admin/faculty can read persistent installation identity and settings from `GET /api/v1/installation`.
+- Failed logins, rate-limit events, logout and actions are audit logged.
 - First admin is created locally with `bootstrap_admin.py`; there are no default credentials.
+
+### Product foundation (approved design Phase 1)
+- KARE ULM branding and official KARE logo are fixed across the dashboard.
+- **About** in the sidebar opens a private pop-up containing the product/version and the copyright/ownership notice for **Srinath Vatchavari Venkateshan**; the notice does not appear on the login page, dashboard or other pages.
+- **Help** page covers **Update & Maintenance**, **Renew Software** and **Support Contact** (**Srinath Vatchavari Venkateshan**).
+- The foundation tables (`auth_sessions`, `login_attempts`, `installation_records`, `application_settings`) are created by Alembic migration `0005_foundation_phase1`.
 
 ### Academic management and students
 - CRUD APIs and dashboard pages for departments, academic years, semesters, class sections, subjects, practicals, faculty assignments, and timetable entries.
@@ -248,9 +265,9 @@ Outputs `student-client\dist\KARE ULM Student Client.exe` and optionally `KARE-U
 ## 7. Tests and verification
 
 ```bash
-# Backend (last local result: 24 passed, 1 dependency deprecation warning)
+# Backend (last local result: 30 passed, 1 dependency deprecation warning)
 cd backend
-PYTHONPATH=.:.deps .deps/bin/pytest -q
+PYTHONPATH=.:.deps python3 -m pytest -q
 
 # Student client (last local result: 14 passed)
 cd student-client
@@ -265,13 +282,14 @@ cd faculty-dashboard
 npm run build
 ```
 
-With a normal virtualenv, use `PYTHONPATH=. pytest -q` for backend and `QT_QPA_PLATFORM=offscreen PYTHONPATH=src pytest -q` for the student client. Backend tests cover auth/RBAC, device approval/revocation, academic/student import, sessions/allocation/attendance/exams/maintenance, monitoring overview, WebSocket authentication, reports (CSV/PDF/XLSX), and backup/staged restore.
+With a normal virtualenv, use `PYTHONPATH=. pytest -q` for backend and `QT_QPA_PLATFORM=offscreen PYTHONPATH=src pytest -q` for the student client. Backend tests cover auth/RBAC, Argon2id/legacy rehash, opaque session revocation, login rate limiting, v1 health/installation, device approval/revocation, academic/student import, sessions/allocation/attendance/exams/maintenance, monitoring overview, WebSocket authentication, reports (CSV/PDF/XLSX), and backup/staged restore.
 
 ---
 
 ## 8. API overview
 
 Public/client endpoints:
+- `GET /api/v1/health` — Phase 1 health response including `api_version`, `installation_id` and database status
 - `GET /api/health`
 - `GET /api/client/config` — branding, lab identity, feature flags, no secrets
 - `POST /api/client/devices/enroll`
@@ -281,7 +299,9 @@ Public/client endpoints:
 - `POST /api/client/attendance`
 
 Authenticated staff endpoints:
-- `/api/auth/*` (login, me, users)
+- `/api/v1/auth/*` (login, logout, me, admin-only users)
+- `/api/v1/installation` (admin/faculty installation identity and application settings)
+- `/api/auth/*` (legacy compatibility: login, logout, me, users)
 - `/api/admin/*` (devices approve/revoke/list, audit logs)
 - `/api/academic/*` (departments, academic-years, semesters, class-sections, subjects, practicals, faculty-assignments, timetable)
 - `/api/students` + `/api/students/import` + `/api/students/{id}`
@@ -296,13 +316,14 @@ Authenticated staff endpoints:
 
 Backend environment variables (`.env`; see `backend/.env.example`):
 
-- `APP_NAME`, `APP_ENV`
+- `APP_NAME`, `APP_ENV`, `PRODUCT_VERSION` (default `0.1.0`)
 - `INSTITUTION_NAME`, `FORMER_INSTITUTION_NAME`, `SYSTEM_NAME`, `SHORT_NAME`, `SERVICE_NAME`
 - `LAB_ID`, `LAB_NAME`
 - `API_HOST`, `API_PORT`
 - `DATABASE_URL` (SQLite path, relative to the server working directory)
 - `SECRET_KEY` (must be changed for real deployments; the packaged faculty server generates one automatically)
 - `ACCESS_TOKEN_EXPIRE_MINUTES`
+- `LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_SECONDS`, `LOGIN_LOCKOUT_SECONDS`
 - `CORS_ORIGINS`
 - `BACKUP_DIR`
 - `HEARTBEAT_TIMEOUT_SECONDS`
@@ -322,11 +343,14 @@ No hardcoded credentials or fixed lab IPs in source.
 ### Security principles implemented
 - SQLite DB stays on the faculty computer; student clients use only HTTP APIs.
 - Backend enforces authentication and role checks on protected routes; frontend hides admin-only navigation as a convenience.
-- Passwords stored only as PBKDF2 hashes.
+- Passwords stored only as Argon2id hashes; legacy PBKDF2 hashes are upgraded on successful login.
+- Opaque bearer sessions are stored server-side only as SHA-256 token hashes and can be revoked by logout, password/role change or deactivation.
+- Login rate limiting returns `429` with `Retry-After` after repeated failures.
+- Copyright/ownership notice is shown only in the About pop-up opened by explicit click; it is not exposed on login/dashboard/other pages.
 - No secrets committed; packaged faculty server generates a random `SECRET_KEY`.
 - Device approval/revocation enforced by the backend for client APIs.
 - WebSocket live-status connections require a valid admin/faculty bearer token.
-- Audit logging for logins, user/device/academic/operations actions, reports/backup events.
+- Audit logging for logins, rate limits, logout, user/device/academic/operations actions, reports/backup events.
 - LAN/offline only; no external calls.
 
 ### Data retention
@@ -342,7 +366,8 @@ No hardcoded credentials or fixed lab IPs in source.
 5. Restart the server and log in.
 
 ### Known limitations
-- Windows `.exe` installers must be built on Windows with the provided scripts; they are not built or verified as binaries here.
+- Approved roadmap **Phases 2–10 are pending**: subscription/licence enforcement (six-month expiry/countdown and student lock, Ed25519 `.ulic` files), student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports, and the production installation/deployment workflow.
+- Windows `.exe` installers and kiosk behavior must be built and tested on Windows with the provided scripts; they are not built or verified as binaries here.
 - Student client examination mode is not implemented (`examination_mode: false`).
 - Plain HTTP on the lab LAN; no HTTPS/TLS setup or certificate management yet.
 - Dashboard live WebSocket currently broadcasts device heartbeat updates; other counters refresh via 15-second polling or page refresh.
@@ -354,15 +379,10 @@ No hardcoded credentials or fixed lab IPs in source.
 
 ## 11. Roadmap status
 
-- Phase 1 — Foundation ✅
-- Phase 2 — Authentication and Academic Management ✅
-- Phase 3 — Student Management ✅ (import/list/detail; see limitation)
-- Phase 4 — Computer Enrollment / Student Client ✅
-- Phase 5 — Monitoring ✅ (overview, heartbeat live updates, polling fallback)
-- Phase 6 — Practical Sessions ✅
-- Phase 7 — PC Allocation ✅
-- Phase 8 — Attendance ✅
-- Phase 9 — Examination Mode ✅ (faculty dashboard/backend; student client flag remains off)
-- Phase 10 — Maintenance and Reports ✅
-- Phase 11 — Security and Recovery ✅ (RBAC, audit, backups, staged restore)
-- Phase 12 — Windows Deployment ✅ sources/scripts (binaries must be built on Windows)
+### Approved product roadmap (`docs/kare-ulm-design.md`)
+- Phase 1 — Foundation ✅ implemented and verified locally on Linux (branding, private About pop-up, Help page, `/api/v1` skeleton, Argon2id auth, opaque sessions, login rate limiting, RBAC, installation/settings migration, backend tests, dashboard build, live browser smoke test)
+- Phases 2–10 — ⏳ pending (faculty portal/academic expansion, student records/imports/student app core, LAN monitoring/sessions/events, Windows kiosk, timetable/reports/exports, semester management, subscription/licensing, installation/deployment, QA/acceptance)
+- Open decisions in `docs/kare-ulm-design.md` (owner-name spelling, copyright year behavior, support email/phone, initial student password, Windows Pro kiosk fallback, licence computer-limit policy, existing data migration details) remain to be confirmed before those phases.
+
+### Earlier module baseline (kept and extended)
+- Authentication and RBAC, academic management, student records/import, device enrollment, monitoring, sessions, allocation, attendance, examination mode, maintenance, reports, backups, Windows packaging sources ✅ (source + automated tests; binaries/kiosk need Windows verification)

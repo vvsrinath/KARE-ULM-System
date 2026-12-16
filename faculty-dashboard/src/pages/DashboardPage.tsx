@@ -14,7 +14,7 @@ export function DashboardPage() {
   const [overviewError, setOverviewError] = useState('')
 
   useEffect(() => {
-    fetch('/api/health')
+    fetch('/api/v1/health')
       .then(async (r) => {
         if (!r.ok) throw new Error(`Health check failed (${r.status})`)
         return r.json() as Promise<Health>
