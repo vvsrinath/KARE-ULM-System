@@ -120,7 +120,14 @@ if (Test-Path $IconPath) {
     $PyInstallerArgs = @("--icon", $IconPath) + $PyInstallerArgs
 }
 
+# PyInstaller logs to stderr; see build-student-client.ps1 for why the
+# Stop preference is relaxed around this call and the exit code checked.
+$PrevEAP = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 & $Python -m PyInstaller @PyInstallerArgs
+$PyInstallerExit = $LASTEXITCODE
+$ErrorActionPreference = $PrevEAP
+if ($PyInstallerExit -ne 0) { throw "PyInstaller failed with exit code $PyInstallerExit" }
 
 Write-Host "Built standalone faculty server: $OutputDir\$ExeName.exe"
 

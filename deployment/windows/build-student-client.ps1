@@ -39,6 +39,11 @@ canvas.save(sys.argv[2], format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64,
 & $Python $IconScriptPath $LogoPath $IconPath
 if ($LASTEXITCODE -ne 0) { throw "Student icon generation failed" }
 
+# PyInstaller logs to stderr; do not let PowerShell's Stop preference turn
+# its INFO output into a terminating NativeCommandError. Check the real
+# exit code instead.
+$PrevEAP = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 & $Python -m PyInstaller `
     --noconfirm `
     --clean `
@@ -50,6 +55,9 @@ if ($LASTEXITCODE -ne 0) { throw "Student icon generation failed" }
     --collect-all PySide6 `
     --paths "$SrcDir" `
     "$Main"
+$PyInstallerExit = $LASTEXITCODE
+$ErrorActionPreference = $PrevEAP
+if ($PyInstallerExit -ne 0) { throw "PyInstaller failed with exit code $PyInstallerExit" }
 
 Write-Host "Built standalone app: $DistDir\$ExeName.exe"
 
