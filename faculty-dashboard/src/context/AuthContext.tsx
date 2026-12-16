@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { User } from '../types/api'
+import type { Role, User } from '../types/api'
 import { api, clearToken, getToken, setToken } from '../services/api'
 
 type AuthState = {
@@ -8,8 +8,9 @@ type AuthState = {
   token: string | null
   loading: boolean
   error: string
-  login: (username: string, password: string) => Promise<void>
+  login: (username: string, password: string, expectedRole?: string) => Promise<Role>
   logout: () => Promise<void>
+  discardSession: () => Promise<void>
   refresh: () => Promise<void>
 }
 
@@ -49,15 +50,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refresh()
   }, [refresh])
 
-  const login = useCallback(async (username: string, password: string) => {
+  const login = useCallback(async (username: string, password: string, expectedRole?: string): Promise<Role> => {
     setError('')
     const res = await api.login(username, password)
+    const u = res.user ?? (await api.me())
+    const role = (res.role ?? u.role) as Role
+    if (expectedRole && String(role).toLowerCase() !== expectedRole.toLowerCase()) {
+      // Wrong side chosen on the login page: revoke this session and fail
+      // without entering the dashboard, so the login page can explain.
+      try {
+        await fetch('/api/v1/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${res.access_token}` },
+          keepalive: true,
+        })
+      } catch {
+        // Best effort only.
+      }
+      clearToken()
+      setTokenState(null)
+      setUser(null)
+      setLoading(false)
+      throw new Error(
+        expectedRole.toLowerCase() === 'admin'
+          ? 'This is not the administrator account. Choose “Faculty” above, or sign in with the administrator account.'
+          : 'This is the administrator account. Choose “Administrator” above.',
+      )
+    }
     setToken(res.access_token)
     setTokenState(res.access_token)
-    const u = res.user ?? (await api.me())
-    setUser({ ...u, role: res.role ?? u.role })
+    setUser({ ...u, role })
     setError('')
     setLoading(false)
+    return role
+  }, [])
+
+  /** Revoke and forget the current session without navigating (used when
+   * the login role choice does not match the account). */
+  const discardSession = useCallback(async () => {
+    const token = getToken()
+    try {
+      if (token) {
+        await fetch('/api/v1/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          keepalive: true,
+        })
+      }
+    } catch {
+      // Best effort only.
+    } finally {
+      clearToken()
+      setTokenState(null)
+      setUser(null)
+      setError('')
+      setLoading(false)
+    }
   }, [])
 
   const logout = useCallback(async () => {
@@ -85,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ user, token, loading, error, login, logout, refresh }), [user, token, loading, error, login, logout, refresh])
+  const value = useMemo(() => ({ user, token, loading, error, login, logout, discardSession, refresh }), [user, token, loading, error, login, logout, discardSession, refresh])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
