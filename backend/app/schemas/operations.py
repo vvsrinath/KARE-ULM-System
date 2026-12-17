@@ -167,6 +167,36 @@ class ClientAttendanceResponse(BaseModel):
     message: str
 
 
+class ClientExamInfo(BaseModel):
+    id: int
+    title: str
+    course_code: str | None = None
+    status: str
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+
+
+class ClientExamAllocationInfo(BaseModel):
+    id: int
+    computer_id: int
+    computer_name: str
+    seat_label: str | None = None
+    status: str
+
+
+class ClientExamResponse(BaseModel):
+    device_id: str
+    exam: ClientExamInfo | None
+    allocation: ClientExamAllocationInfo | None
+    attendance: ClientAttendanceInfo | None
+
+
+class ClientExamAttendanceRequest(BaseModel):
+    device_id: str = Field(min_length=8, max_length=128)
+    exam_session_id: int
+    status: str = Field(default="present", max_length=30)
+
+
 # --- Exam ---
 class ExamSessionCreate(BaseModel):
     lab_id: str = Field(default="", max_length=64)

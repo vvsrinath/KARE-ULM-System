@@ -121,6 +121,24 @@ class ClientApi:
     def heartbeat(self, device_id: str) -> dict[str, Any]:
         return self._request("POST", f"/api/client/devices/{device_id}/heartbeat")
 
+    def current_exam(self, device_id: str, *, token: str | None = None) -> dict[str, Any]:
+        return self._request("GET", f"/api/client/me/exam?device_id={quote(device_id)}", token=token)
+
+    def mark_exam_attendance(
+        self,
+        *,
+        device_id: str,
+        exam_session_id: int,
+        status: str = "present",
+        token: str | None = None,
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            "/api/client/exams/attendance",
+            token=token,
+            json={"device_id": device_id, "exam_session_id": exam_session_id, "status": status},
+        )
+
     def me_session(self, device_id: str, *, token: str | None = None) -> dict[str, Any]:
         return self._request("GET", f"/api/client/me/session?device_id={quote(device_id)}", token=token)
 

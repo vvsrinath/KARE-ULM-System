@@ -3,15 +3,28 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.device import StudentDevice
-from app.models.operations import Allocation, AttendanceEvent, Computer, PracticalSession
+from app.models.operations import (
+    Allocation,
+    AttendanceEvent,
+    Computer,
+    ExamAllocation,
+    ExamAttendance,
+    ExamRoster,
+    ExamSession,
+    PracticalSession,
+)
 from app.schemas.operations import (
     ClientAllocationInfo,
     ClientAttendanceInfo,
     ClientAttendanceResponse,
+    ClientExamAllocationInfo,
+    ClientExamInfo,
+    ClientExamResponse,
     ClientMeSessionResponse,
     ClientSessionInfo,
 )
 from app.services.attendance_service import mark_attendance
+from app.services.exam_service import get_exam_or_404, mark_exam_attendance
 
 
 def _get_enrolled_device(db: Session, device_id: str) -> StudentDevice:
@@ -132,3 +145,115 @@ def mark_client_attendance(db: Session, *, device_id: str, session_id: int, stat
         actor_id=device_id,
     )
     return ClientAttendanceResponse(id=event.id, status=event.status, message="Attendance recorded")
+
+
+def _resolve_exam_student(db: Session, *, exam_id: int, device_id: str) -> int | None:
+    prior = (
+        db.query(ExamAttendance)
+        .filter(ExamAttendance.exam_session_id == exam_id, ExamAttendance.device_id == device_id)
+        .order_by(ExamAttendance.id.desc())
+        .first()
+    )
+    if prior is not None:
+        return prior.student_id
+    allocs = (
+        db.query(ExamAllocation)
+        .filter(ExamAllocation.exam_session_id == exam_id, ExamAllocation.status == "active")
+        .all()
+    )
+    if len(allocs) == 1:
+        return allocs[0].student_id
+    return None
+
+
+def get_current_exam(db: Session, *, device_id: str, student_id: int | None = None) -> ClientExamResponse:
+    device = _get_enrolled_device(db, device_id)
+    exam = (
+        db.query(ExamSession)
+        .filter(ExamSession.lab_id == device.lab_id, ExamSession.status == "active")
+        .order_by(ExamSession.id.desc())
+        .first()
+    )
+    if exam is None:
+        return ClientExamResponse(device_id=device_id, exam=None, allocation=None, attendance=None)
+
+    resolved = student_id if student_id is not None else _resolve_exam_student(db, exam_id=exam.id, device_id=device_id)
+    allocation_info = None
+    attendance_info = None
+    if resolved is not None:
+        alloc = (
+            db.query(ExamAllocation)
+            .filter(
+                ExamAllocation.exam_session_id == exam.id,
+                ExamAllocation.student_id == resolved,
+                ExamAllocation.status == "active",
+            )
+            .first()
+        )
+        if alloc is not None:
+            computer = db.query(Computer).filter(Computer.id == alloc.computer_id).first()
+            roster = (
+                db.query(ExamRoster)
+                .filter(ExamRoster.exam_session_id == exam.id, ExamRoster.student_id == resolved)
+                .first()
+            )
+            allocation_info = ClientExamAllocationInfo(
+                id=alloc.id,
+                computer_id=alloc.computer_id,
+                computer_name=computer.name if computer else f"PC-{alloc.computer_id}",
+                seat_label=roster.seat_label if roster else None,
+                status=alloc.status,
+            )
+        event = (
+            db.query(ExamAttendance)
+            .filter(ExamAttendance.exam_session_id == exam.id, ExamAttendance.student_id == resolved)
+            .order_by(ExamAttendance.id.desc())
+            .first()
+        )
+        if event is not None:
+            attendance_info = ClientAttendanceInfo(id=event.id, status=event.status, marked_at=event.marked_at)
+
+    return ClientExamResponse(
+        device_id=device_id,
+        exam=ClientExamInfo(
+            id=exam.id,
+            title=exam.title,
+            course_code=exam.course_code,
+            status=exam.status,
+            starts_at=exam.starts_at,
+            ends_at=exam.ends_at,
+        ),
+        allocation=allocation_info,
+        attendance=attendance_info,
+    )
+
+
+def mark_client_exam_attendance(
+    db: Session,
+    *,
+    device_id: str,
+    exam_session_id: int,
+    status: str,
+    student_id: int | None = None,
+) -> ClientAttendanceResponse:
+    device = _get_enrolled_device(db, device_id)
+    exam = get_exam_or_404(db, exam_session_id)
+    if exam.lab_id != device.lab_id:
+        raise HTTPException(status_code=403, detail="Device is not enrolled for this lab exam")
+    if exam.status != "active":
+        raise HTTPException(status_code=409, detail="Exam attendance can only be marked for an active exam")
+
+    resolved = student_id if student_id is not None else _resolve_exam_student(db, exam_id=exam.id, device_id=device_id)
+    if resolved is None:
+        raise HTTPException(status_code=409, detail="Cannot determine the exam student for this device; sign in as a student first")
+
+    event = mark_exam_attendance(
+        db,
+        exam_id=exam.id,
+        student_id=resolved,
+        status=status,
+        source="client",
+        device_id=device_id,
+        actor_id=device_id,
+    )
+    return ClientAttendanceResponse(id=event.id, status=event.status, message="Exam attendance recorded")

@@ -6,7 +6,7 @@ Short name: **KARE ULM**.
 
 The student client is a PySide6 desktop application installed on each student PC. It talks only to the local faculty computer's FastAPI backend over the lab LAN. It never opens the SQLite database directly.
 
-> **Status:** Implemented in source — first-run server setup, KARE branding, real backend health/config check, stable device ID, enrollment, heartbeat, config persistence, CLI checks, current session/allocation display, and "Mark attendance" for an active session where faculty have allocated this PC. **Examination Mode is not enabled in the student client** (`examination_mode: false`). Windows installers are built from the included Windows scripts (not prebuilt in this repo).
+> **Status:** Implemented in source — first-run server setup, KARE branding, real backend health/config check, stable device ID, enrollment, heartbeat, config persistence, CLI checks, current session/allocation display, and "Mark attendance" for an active session where faculty have allocated this PC. Examination Mode is supported in the student client: when faculty start an exam it shows the exam title and your seat/PC, and **Mark exam attendance** records your attendance. Windows installers are built from the included Windows scripts (not prebuilt in this repo).
 
 ---
 

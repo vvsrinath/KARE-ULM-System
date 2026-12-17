@@ -58,7 +58,7 @@ The repository contains the earlier working KARE ULM laboratory modules plus **P
 **Honest limitations (details in section 10):**
 - **Later phases of `docs/kare-ulm-design.md` not implemented yet:** Ed25519 `.ulic` vendor licence files (superseded by the chosen “new software build each semester” method above), student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports. Semester expiry lock, countdown, auto-archive and reset **are** implemented.
 - Windows `.exe`/installer binaries and auto-start task behavior cannot be built or tested on Linux. Build scripts, installer, auto-start scripts and launcher logic are committed and launcher-tested, but the actual Windows binaries, scheduled-task registration and PWA install prompt must be built/verified on Windows test machines.
-- The student client displays sessions, allocation and attendance and can mark attendance. **Examination Mode is not enabled in the student client** (`features.examination_mode = false`); exam mode is managed from the faculty dashboard.
+- The student client displays sessions, allocation and attendance, can mark attendance, and now also shows the active examination + seat and can mark exam attendance (`features.examination_mode = true`).
 - The packaged faculty server runs HTTP on the lab LAN; no HTTPS/TLS certificate setup is included yet.
 - Backup restore is intentionally staged as `<database>.restore-pending`; it never overwrites the live database while the server is running. Applying it is a manual, server-stopped step.
 - Student records are managed by CSV/XLSX import and viewing (list/detail); there is no per-student edit/delete form in the dashboard yet.
@@ -398,7 +398,7 @@ No hardcoded credentials or fixed lab IPs in source.
 ### Known limitations
 - Approved roadmap items still pending: Ed25519 `.ulic` vendor licence manager (replaced by the adopted new-build-per-semester method), student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports. Semester expiry lock/countdown/auto-archive/reset and always-on PWA auto-start **are** implemented.
 - Windows `.exe` installers, auto-start scheduled-task registration and kiosk behavior must be built and tested on Windows with the provided scripts; they are not built or verified as binaries here.
-- Student client examination mode is not implemented (`examination_mode: false`).
+- Student client examination mode shows the current exam/seat and marks exam attendance (faculty still creates and controls exams from the dashboard).
 - Plain HTTP on the lab LAN; no HTTPS/TLS setup or certificate management yet.
 - Dashboard live WebSocket currently broadcasts device heartbeat updates; other counters refresh via 15-second polling or page refresh.
 - Student management is import/list/detail; no dashboard edit/delete form for individual students.

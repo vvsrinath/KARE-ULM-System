@@ -60,6 +60,7 @@ class MainWindow(QMainWindow):
         self.config: ClientConfig = load_config(config_file)
         self.enrollment_status = "unknown"
         self.current_session_id: int | None = None
+        self.current_exam_id: int | None = None
         self.semester_locked = False
 
         self.setMinimumWidth(720)
@@ -115,6 +116,7 @@ class MainWindow(QMainWindow):
         self.session_label = QLabel("No active session")
         self.allocation_label = QLabel("-")
         self.attendance_label = QLabel("-")
+        self.exam_label = QLabel("No active examination")
         form.addRow("Connection", self.connection_label)
         form.addRow("Server", self.server_label)
         form.addRow("Lab", self.lab_label)
@@ -123,6 +125,7 @@ class MainWindow(QMainWindow):
         form.addRow("Session", self.session_label)
         form.addRow("Allocated PC", self.allocation_label)
         form.addRow("Attendance", self.attendance_label)
+        form.addRow("Examination", self.exam_label)
         root.addWidget(status_group)
 
         enroll_group = QGroupBox("Enroll this PC")
@@ -135,9 +138,13 @@ class MainWindow(QMainWindow):
         self.attendance_button = QPushButton("Mark attendance")
         self.attendance_button.clicked.connect(self.mark_attendance)
         self.attendance_button.setEnabled(False)
+        self.exam_attendance_button = QPushButton("Mark exam attendance")
+        self.exam_attendance_button.clicked.connect(self.mark_exam_attendance)
+        self.exam_attendance_button.setEnabled(False)
         enroll_row.addWidget(self.code_edit, 1)
         enroll_row.addWidget(self.enroll_button)
         enroll_row.addWidget(self.attendance_button)
+        enroll_row.addWidget(self.exam_attendance_button)
         root.addWidget(enroll_group)
 
         student_group = QGroupBox("Student sign-in")
@@ -179,7 +186,7 @@ class MainWindow(QMainWindow):
         note = QLabel(
             "This client verifies the local lab server, enrolls this PC, shows the current session "
             "and allocated PC, and can mark attendance when faculty have an active session. "
-            "Examination mode is not enabled in the student client yet."
+            "During examinations it shows your exam and seat; mark exam attendance once faculty start the exam."
         )
         note.setWordWrap(True)
         note.setStyleSheet("color:#92400e; background:#fffbeb; border:1px solid #fde68a; padding:8px;")
@@ -350,6 +357,7 @@ class MainWindow(QMainWindow):
                     self.enrollment_status = "not_enrolled" if "HTTP 404" in str(exc) else "unknown"
 
                 session_data: dict[str, object] = {}
+                exam_data: dict[str, object] = {}
                 if self.enrollment_status == "approved":
                     try:
                         session_data = api.me_session(
@@ -358,6 +366,13 @@ class MainWindow(QMainWindow):
                         )
                     except ApiError:
                         session_data = {}
+                    try:
+                        exam_data = api.current_exam(
+                            self.config.device_id,
+                            token=self.config.student_token or None,
+                        )
+                    except ApiError:
+                        exam_data = {}
         except (ApiError, ConfigError) as exc:
             self._set_connection(f"Offline - {exc}", False)
             self.enrollment_status = "unknown"
@@ -378,6 +393,7 @@ class MainWindow(QMainWindow):
         self.device_label.setText(self.config.device_id)
         self._render_enrollment()
         self._render_session(session_data)
+        self._render_exam(exam_data)
         self._update_title()
         self.statusBar().showMessage(f"Last checked (IST) {datetime.now(IST):%d %b %I:%M %p}")
 
@@ -420,6 +436,61 @@ class MainWindow(QMainWindow):
             and isinstance(allocation, dict)
             and not isinstance(attendance, dict)
         )
+
+    def _render_exam(self, data: dict[str, object]) -> None:
+        self.current_exam_id = None
+        if self.semester_locked:
+            self.exam_label.setText("Semester expired - new software required")
+            self.exam_attendance_button.setEnabled(False)
+            return
+        exam = data.get("exam") if isinstance(data, dict) else None
+        allocation = data.get("allocation") if isinstance(data, dict) else None
+        attendance = data.get("attendance") if isinstance(data, dict) else None
+        if not isinstance(exam, dict):
+            self.exam_label.setText("No active examination")
+            self.exam_attendance_button.setEnabled(False)
+            return
+        try:
+            self.current_exam_id = int(exam.get("id"))
+        except (TypeError, ValueError):
+            self.current_exam_id = None
+        title = str(exam.get("title") or "Examination")
+        course = str(exam.get("course_code") or "").strip()
+        text = f"{title} ({course})" if course else title
+        if isinstance(allocation, dict):
+            seat = str(allocation.get("seat_label") or "").strip()
+            computer_name = str(allocation.get("computer_name") or "").strip()
+            details = seat or computer_name
+            if details:
+                text += f" — Seat/PC: {details}"
+        if isinstance(attendance, dict):
+            text += f" — {str(attendance.get('status', 'marked')).title()}"
+        self.exam_label.setText(text)
+        self.exam_attendance_button.setEnabled(
+            not self.semester_locked
+            and self.current_exam_id is not None
+            and isinstance(allocation, dict)
+            and not isinstance(attendance, dict)
+        )
+
+    def mark_exam_attendance(self) -> None:
+        if self.current_exam_id is None:
+            QMessageBox.warning(self, SHORT_NAME, "There is no active examination to mark.")
+            return
+        try:
+            with ClientApi(self.config.server_url) as api:
+                result = api.mark_exam_attendance(
+                    device_id=self.config.device_id,
+                    exam_session_id=self.current_exam_id,
+                    status="present",
+                    token=self.config.student_token or None,
+                )
+        except (ApiError, ConfigError) as exc:
+            QMessageBox.warning(self, "Exam attendance failed", str(exc))
+            return
+        self.statusBar().showMessage(str(result.get("message") or "Exam attendance marked"))
+        QMessageBox.information(self, "Exam attendance marked", str(result.get("message") or "Exam attendance recorded."))
+        self.refresh_status()
 
     def mark_attendance(self) -> None:
         if self.current_session_id is None:

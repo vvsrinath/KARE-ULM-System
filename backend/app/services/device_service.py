@@ -34,7 +34,7 @@ def get_client_config() -> ClientConfigResponse:
             "sessions": True,
             "pc_allocation": True,
             "attendance": True,
-            "examination_mode": False,
+            "examination_mode": True,
             "semester_lifecycle": True,
         },
     )

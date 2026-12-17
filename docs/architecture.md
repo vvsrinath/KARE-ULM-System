@@ -41,7 +41,7 @@ The KARE logo is used in the faculty dashboard (sidebar, header, login page, foo
   - maintenance records (computer status `maintenance` while open),
   - monitoring overview counters.
 - **Student client APIs** (`api/client.py`, `api/client_operations.py`, `services/device_service.py`, `services/client_operations_service.py`):
-  - public config with branding, lab identity, and feature flags (`health`, `device_enrollment`, `sessions`, `pc_allocation`, `attendance`, `examination_mode: false`),
+  - public config with branding, lab identity, and feature flags (`health`, `device_enrollment`, `sessions`, `pc_allocation`, `attendance`, `examination_mode: true`),
   - enrollment, status, heartbeat, current session/allocation/attendance, client attendance marking,
   - rejected for revoked/unapproved devices.
 - **Monitoring** (`api/monitoring.py`, `monitoring/manager.py`):
@@ -65,7 +65,7 @@ The KARE logo is used in the faculty dashboard (sidebar, header, login page, foo
 - Config stored in OS app-data folder (server URL, device ID, device name, lab ID, poll interval, app version); never stores passwords or enrollment codes.
 - First-run setup tests `/api/health` and `/api/client/config` before saving.
 - Main window shows connection, enrollment, current active session, allocated PC, attendance status; can enroll/heartbeat and mark attendance when faculty have an active session/allocation.
-- Examination Mode is not enabled in the client.
+- Examination Mode is shown in the student client (current exam, seat, exam attendance) when faculty start an exam.
 - CLI: `--server`, `--check`, `--config`, `--reset-config`, `--version`.
 
 ### Windows packaging (`deployment/windows`)

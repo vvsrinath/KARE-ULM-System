@@ -5,6 +5,8 @@ from app.database.session import get_db
 from app.schemas.operations import (
     ClientAttendanceRequest,
     ClientAttendanceResponse,
+    ClientExamAttendanceRequest,
+    ClientExamResponse,
     ClientMeSessionResponse,
 )
 from app.security.auth import authenticate_token, get_role_name
@@ -50,6 +52,32 @@ def mark_client_attendance(
         db,
         device_id=payload.device_id,
         session_id=payload.session_id,
+        status=payload.status,
+        student_id=student_id,
+    )
+
+
+@router.get("/me/exam", response_model=ClientExamResponse)
+def get_my_exam(
+    request: Request,
+    device_id: str = Query(min_length=8, max_length=128),
+    db: Session = Depends(get_db),
+) -> ClientExamResponse:
+    student_id = _student_id_from_token(request, db)
+    return client_operations_service.get_current_exam(db, device_id=device_id, student_id=student_id)
+
+
+@router.post("/exams/attendance", response_model=ClientAttendanceResponse)
+def mark_client_exam_attendance(
+    payload: ClientExamAttendanceRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> ClientAttendanceResponse:
+    student_id = _student_id_from_token(request, db)
+    return client_operations_service.mark_client_exam_attendance(
+        db,
+        device_id=payload.device_id,
+        exam_session_id=payload.exam_session_id,
         status=payload.status,
         student_id=student_id,
     )
