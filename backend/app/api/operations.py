@@ -40,6 +40,7 @@ from app.schemas.operations import (
     MonitoringOverview,
     PracticalSessionCreate,
     PracticalSessionOut,
+    SessionGenerateRequest,
     SessionStudentCreate,
     SessionStudentOut,
 )
@@ -153,6 +154,21 @@ def create_session(
         payload.lab_id = settings.lab_id
     session = session_service.create_session(db, payload, actor_id=current_user.user_id)
     return PracticalSessionOut.model_validate(session)
+
+
+@router.post("/sessions/generate")
+def generate_sessions(
+    payload: SessionGenerateRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(_OPERATOR),
+) -> dict:
+    return session_service.generate_from_timetable(
+        db,
+        date_from=payload.date_from,
+        date_to=payload.date_to,
+        lab_id=payload.lab_id,
+        actor_id=current_user.user_id,
+    )
 
 
 @router.post("/sessions/{session_id}/start", response_model=PracticalSessionOut)

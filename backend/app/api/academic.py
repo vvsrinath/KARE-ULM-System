@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
@@ -187,3 +187,15 @@ router.include_router(
         out_schema=TimetableEntryOut,
     )
 )
+
+
+@router.post("/timetable/import")
+async def import_timetable(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user=Depends(require_roles("admin")),
+) -> dict:
+    content = file.file.read()
+    return academic_service.import_timetable(
+        db, filename=file.filename or "", content=content, actor_id=current_user.user_id
+    )

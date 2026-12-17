@@ -4,9 +4,35 @@ import type { Session } from '../types/api'
 import { PageHeader } from '../components/PageHeader'
 import { ErrorBanner } from '../components/ErrorBanner'
 
+type Analytics = {
+  sessions: number
+  expected_student_sessions: number
+  actual_present: number
+  actual_absent: number
+  actual_late: number
+  actual_other: number
+  marked: number
+  unmarked_missing: number
+  by_student: {
+    register_no: string
+    full_name: string
+    expected: number
+    present: number
+    absent: number
+    late: number
+    unmarked_missing: number
+    attendance_percent: number
+  }[]
+}
+
 export function ReportsPage() {
   const [sessions, setSessions] = useState<Session[]>([])
   const [sessionId, setSessionId] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [registerNo, setRegisterNo] = useState('')
+  const [analytics, setAnalytics] = useState<Analytics | null>(null)
+  const [analyticsBusy, setAnalyticsBusy] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
 
@@ -16,16 +42,54 @@ export function ReportsPage() {
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Failed to load sessions'))
   }, [])
 
-  const download = async (kind: 'attendance.csv' | 'attendance.pdf' | 'devices.xlsx', filename: string) => {
+  const attendanceParams = () => {
+    const params = new URLSearchParams()
+    if (sessionId) params.set('session_id', sessionId)
+    if (dateFrom) params.set('date_from', dateFrom)
+    if (dateTo) params.set('date_to', dateTo)
+    const qs = params.toString()
+    return qs ? `?${qs}` : ''
+  }
+
+  const download = async (
+    kind: 'attendance.csv' | 'attendance.pdf' | 'attendance.xlsx' | 'devices.xlsx' | 'students.xlsx',
+    filename: string,
+  ) => {
     setBusy(kind)
     setError('')
     try {
-      const query = kind.startsWith('attendance') && sessionId ? `?session_id=${sessionId}` : ''
+      const query = kind.startsWith('attendance') ? attendanceParams() : ''
       await api.download(`/api/reports/${kind}${query}`, filename)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Report download failed')
     } finally {
       setBusy('')
+    }
+  }
+
+  const downloadStudentPdf = async () => {
+    const reg = registerNo.trim()
+    if (!reg) { setError('Enter a registration number for the student report.'); return }
+    setBusy('student.pdf')
+    setError('')
+    try {
+      await api.download(`/api/reports/student.pdf?register_no=${encodeURIComponent(reg)}`, `kare-ulm-student-${reg}.pdf`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Student report failed')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const loadAnalytics = async () => {
+    setAnalyticsBusy(true)
+    setError('')
+    try {
+      setAnalytics(await api.get<Analytics>(`/api/reports/analytics/attendance${attendanceParams()}`))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load attendance summary')
+    } finally {
+      setAnalyticsBusy(false)
     }
   }
 
@@ -42,6 +106,17 @@ export function ReportsPage() {
               <option value="">All sessions</option>
               {sessions.map((s) => <option key={s.id} value={s.id}>#{s.id} {s.title} ({s.status})</option>)}
             </select>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <label className="block text-sm">
+            <span className="text-slate-700">From date (IST)</span>
+            <input type="date" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+          </label>
+          <label className="block text-sm">
+            <span className="text-slate-700">To date (IST)</span>
+            <input type="date" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </label>
         </div>
 
@@ -68,6 +143,90 @@ export function ReportsPage() {
             </button>
           </div>
         </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="border border-slate-200 rounded-lg p-4">
+            <h3 className="font-medium text-slate-900">Attendance XLSX</h3>
+            <p className="text-xs text-slate-500 mt-1">Same attendance records as an Excel workbook.</p>
+            <button disabled={busy !== ''} className="mt-3 px-3 py-2 rounded-lg bg-brand-900 text-white text-sm disabled:opacity-60" onClick={() => void download('attendance.xlsx', 'kare-ulm-attendance.xlsx')}>
+              {busy === 'attendance.xlsx' ? 'Preparing...' : 'Download XLSX'}
+            </button>
+          </div>
+          <div className="border border-slate-200 rounded-lg p-4">
+            <h3 className="font-medium text-slate-900">Students XLSX</h3>
+            <p className="text-xs text-slate-500 mt-1">All students and their enrollments.</p>
+            <button disabled={busy !== ''} className="mt-3 px-3 py-2 rounded-lg bg-brand-900 text-white text-sm disabled:opacity-60" onClick={() => void download('students.xlsx', 'kare-ulm-students.xlsx')}>
+              {busy === 'students.xlsx' ? 'Preparing...' : 'Download XLSX'}
+            </button>
+          </div>
+          <div className="border border-slate-200 rounded-lg p-4">
+            <h3 className="font-medium text-slate-900">One student PDF</h3>
+            <p className="text-xs text-slate-500 mt-1">Printable attendance report for one student.</p>
+            <div className="mt-3 flex gap-2">
+              <input className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Registration number" value={registerNo} onChange={(e) => setRegisterNo(e.target.value)} />
+              <button disabled={busy !== ''} className="shrink-0 rounded-lg bg-brand-900 px-4 py-2 text-white text-sm disabled:opacity-60" onClick={() => void downloadStudentPdf()}>
+                {busy === 'student.pdf' ? 'Preparing...' : 'Download PDF'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-slate-200 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-medium text-slate-900">Attendance summary</h3>
+              <p className="text-xs text-slate-500 mt-1">Recorded attendance only. “Not marked” means no attendance was recorded — it is never guessed.</p>
+            </div>
+            <button disabled={analyticsBusy} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm disabled:opacity-60" onClick={() => void loadAnalytics()}>
+              {analyticsBusy ? 'Loading...' : 'Load summary'}
+            </button>
+          </div>
+          {analytics && (
+            <div className="mt-3 space-y-3">
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {[
+                  ['Sessions', analytics.sessions],
+                  ['Present', analytics.actual_present],
+                  ['Absent', analytics.actual_absent],
+                  ['Not marked', analytics.unmarked_missing],
+                ].map(([label, value]) => (
+                  <div key={String(label)} className="rounded-lg bg-slate-50 p-3">
+                    <p className="text-xs text-slate-500">{label}</p>
+                    <p className="mt-1 text-xl font-semibold text-slate-900">{value}</p>
+                  </div>
+                ))}
+              </div>
+              {analytics.by_student.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500">
+                        <th className="py-1 pr-3">Student</th><th className="py-1 pr-3">Expected</th>
+                        <th className="py-1 pr-3">Present</th><th className="py-1 pr-3">Absent</th>
+                        <th className="py-1 pr-3">Late</th><th className="py-1 pr-3">Not marked</th><th className="py-1">Attendance</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analytics.by_student.slice(0, 50).map((r) => (
+                        <tr key={r.register_no} className="border-b border-slate-100">
+                          <td className="py-1 pr-3">{r.full_name} ({r.register_no})</td>
+                          <td className="py-1 pr-3">{r.expected}</td>
+                          <td className="py-1 pr-3">{r.present}</td>
+                          <td className="py-1 pr-3">{r.absent}</td>
+                          <td className="py-1 pr-3">{r.late}</td>
+                          <td className="py-1 pr-3">{r.unmarked_missing}</td>
+                          <td className="py-1">{r.attendance_percent}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-500">No enrolled student sessions in this selection.</p>
+              )}
+            </div>
+          )}
+        </div>
+
         <p className="text-xs text-slate-500">Reports are generated on the local faculty server. No data leaves the lab LAN.</p>
       </div>
     </div>

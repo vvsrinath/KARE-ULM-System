@@ -25,6 +25,10 @@ export function SessionsPage() {
   const [allocForm, setAllocForm] = useState({ ...emptyAllocForm })
   const [addStudentId, setAddStudentId] = useState('')
   const [busy, setBusy] = useState(false)
+  const [genFrom, setGenFrom] = useState('')
+  const [genTo, setGenTo] = useState('')
+  const [genBusy, setGenBusy] = useState(false)
+  const [genMessage, setGenMessage] = useState('')
 
   const loadSessions = useCallback(async () => {
     setError('')
@@ -184,6 +188,31 @@ export function SessionsPage() {
     <div className="space-y-4">
       <PageHeader title="Sessions" subtitle="Create and manage practical lab sessions, enroll students, and allocate PCs." actions={<button className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm" onClick={() => void refreshAll()}>Refresh</button>} />
       <ErrorBanner message={error} />
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <h3 className="font-semibold text-slate-900 mb-3">Generate sessions from timetable</h3>
+        <p className="mb-3 text-sm text-slate-500">Create scheduled sessions for a date range from the weekly timetable (times in IST). Running it again for the same range is safe — duplicates are skipped.</p>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <label className="text-sm"><span className="text-slate-700">From</span><input type="date" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={genFrom} onChange={(e) => setGenFrom(e.target.value)} /></label>
+          <label className="text-sm"><span className="text-slate-700">To</span><input type="date" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={genTo} onChange={(e) => setGenTo(e.target.value)} /></label>
+          <div className="flex items-end">
+            <button
+              disabled={genBusy || !genFrom || !genTo}
+              className="rounded-lg bg-brand-900 px-4 py-2 text-white text-sm disabled:opacity-60"
+              onClick={() => {
+                setGenBusy(true); setGenMessage(''); setError('')
+                api.post<{ created: number; skipped: number; errors: unknown[] }>('/api/operations/sessions/generate', { date_from: genFrom, date_to: genTo })
+                  .then((r) => { setGenMessage(`Created ${r.created} session(s), skipped ${r.skipped} duplicate(s).`); return refreshAll() })
+                  .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Generation failed'))
+                  .finally(() => setGenBusy(false))
+              }}
+            >
+              {genBusy ? 'Generating...' : 'Generate sessions'}
+            </button>
+          </div>
+        </div>
+        {genMessage && <p className="mt-2 text-sm text-emerald-700">{genMessage}</p>}
+      </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4">
         <h3 className="font-semibold text-slate-900 mb-3">Create Session</h3>

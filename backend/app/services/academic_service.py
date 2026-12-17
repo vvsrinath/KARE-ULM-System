@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import csv
+import io
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
@@ -478,3 +481,186 @@ def delete_timetable_entry(db: Session, obj_id: int, *, actor_id: str | None = N
     _audit(db, actor_id=actor_id, action="timetable_deactivated", entity_type="timetable_entry", entity_id=str(obj.id))
     db.commit()
     return {"status": "deactivated", "id": obj_id}
+
+
+TIMETABLE_REQUIRED_COLUMNS = {
+    "day_of_week",
+    "start_time",
+    "end_time",
+    "department_code",
+    "year_number",
+    "semester_number",
+    "section",
+    "subject_code",
+}
+
+
+def _normalize_header(name: str) -> str:
+    return str(name or "").strip().lower().replace(" ", "_")
+
+
+def _parse_timetable_rows(filename: str, content: bytes) -> list[dict[str, str]]:
+    name = (filename or "").lower()
+    if name.endswith(".xlsx"):
+        from openpyxl import load_workbook
+
+        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+        ws = wb.active
+        rows_iter = ws.iter_rows(values_only=True)
+        try:
+            header_row = next(rows_iter)
+        except StopIteration as exc:
+            raise HTTPException(status_code=400, detail="XLSX file is empty") from exc
+        headers = [_normalize_header(str(h or "")) for h in header_row]
+        missing = TIMETABLE_REQUIRED_COLUMNS - set(headers)
+        if missing:
+            raise HTTPException(status_code=400, detail=f"Missing required columns: {sorted(missing)}")
+        rows = []
+        for raw in rows_iter:
+            values = {
+                headers[i]: ("" if i >= len(raw) or raw[i] is None else str(raw[i]).strip())
+                for i in range(len(headers))
+                if headers[i]
+            }
+            if any(values.values()):
+                rows.append(values)
+        wb.close()
+        return rows
+    text = content.decode("utf-8-sig")
+    reader = csv.DictReader(io.StringIO(text))
+    if reader.fieldnames is None:
+        raise HTTPException(status_code=400, detail="CSV file has no header row")
+    headers = [_normalize_header(h) for h in reader.fieldnames]
+    missing = TIMETABLE_REQUIRED_COLUMNS - set(headers)
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Missing required columns: {sorted(missing)}")
+    rows = []
+    for raw in reader:
+        values = {_normalize_header(k): (v or "").strip() for k, v in raw.items() if k is not None}
+        if any(values.values()):
+            rows.append(values)
+    return rows
+
+
+def import_timetable(db: Session, *, filename: str, content: bytes, actor_id: str | None = None) -> dict:
+    """Import timetable rows (CSV/XLSX).
+
+    Columns: day_of_week (0=Mon..6=Sun), start_time, end_time,
+    department_code, year_number, semester_number, section, subject_code,
+    optional practical_code, faculty_username, lab_id.
+    Department/semester/class/subject/practical/faculty must already
+    exist (create master data first, as with student import).
+    """
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    rows = _parse_timetable_rows(filename, content)
+    created = updated = 0
+    errors: list[dict] = []
+
+    for idx, row in enumerate(rows, start=2):
+        nested = db.begin_nested()
+        try:
+            day = int(float(row.get("day_of_week") or ""))
+            if not 0 <= day <= 6:
+                raise ValueError("day_of_week must be 0-6 (0=Monday)")
+            year_number = int(float(row.get("year_number") or ""))
+            semester_number = int(float(row.get("semester_number") or ""))
+            start_time = (row.get("start_time") or "").strip()
+            end_time = (row.get("end_time") or "").strip()
+            _validate_time_range(start_time, end_time)
+
+            dept_code = (row.get("department_code") or "").strip().upper()
+            dept = db.query(Department).filter(Department.code == dept_code).first()
+            if dept is None:
+                raise ValueError(f"Unknown department_code: {dept_code}")
+
+            semesters = (
+                db.query(Semester, AcademicYear)
+                .join(AcademicYear, AcademicYear.id == Semester.academic_year_id)
+                .filter(Semester.semester_number == semester_number)
+                .order_by(AcademicYear.start_year.desc(), Semester.id.desc())
+                .all()
+            )
+            section = None
+            for sem, _yr in semesters:
+                candidate = (
+                    db.query(ClassSection)
+                    .filter(
+                        ClassSection.department_id == dept.id,
+                        ClassSection.semester_id == sem.id,
+                        ClassSection.year_number == year_number,
+                        ClassSection.name == (row.get("section") or "").strip(),
+                    )
+                    .first()
+                )
+                if candidate is not None:
+                    section = candidate
+                    break
+            if section is None:
+                raise ValueError("Class section not found for department/year/semester/section")
+
+            subject_code = (row.get("subject_code") or "").strip().upper()
+            subject = db.query(Subject).filter(Subject.code == subject_code).first()
+            if subject is None:
+                raise ValueError(f"Unknown subject_code: {subject_code}")
+
+            practical = None
+            practical_code = (row.get("practical_code") or "").strip()
+            if practical_code:
+                practical = db.query(Practical).filter(Practical.code == practical_code).first()
+                if practical is None:
+                    raise ValueError(f"Unknown practical_code: {practical_code}")
+
+            faculty_user = None
+            faculty_username = (row.get("faculty_username") or "").strip()
+            if faculty_username:
+                faculty_user = db.query(User).filter(User.username == faculty_username).first()
+                if faculty_user is None:
+                    raise ValueError(f"Unknown faculty_username: {faculty_username}")
+
+            lab_id = (row.get("lab_id") or "").strip() or None
+            existing = (
+                db.query(TimetableEntry)
+                .filter(
+                    TimetableEntry.class_section_id == section.id,
+                    TimetableEntry.subject_id == subject.id,
+                    TimetableEntry.practical_id == (practical.id if practical else None),
+                    TimetableEntry.faculty_user_id == (faculty_user.id if faculty_user else None),
+                    TimetableEntry.day_of_week == day,
+                    TimetableEntry.start_time == start_time,
+                    TimetableEntry.end_time == end_time,
+                )
+                .first()
+            )
+            if existing is None:
+                db.add(
+                    TimetableEntry(
+                        class_section_id=section.id,
+                        subject_id=subject.id,
+                        practical_id=practical.id if practical else None,
+                        faculty_user_id=faculty_user.id if faculty_user else None,
+                        day_of_week=day,
+                        start_time=start_time,
+                        end_time=end_time,
+                        lab_id=lab_id,
+                        is_active=True,
+                    )
+                )
+                created += 1
+            else:
+                existing.lab_id = lab_id
+                existing.is_active = True
+                db.add(existing)
+                updated += 1
+            db.flush()
+            nested.commit()
+        except HTTPException:
+            nested.rollback()
+            raise
+        except Exception as exc:
+            nested.rollback()
+            errors.append({"row": idx, "error": str(exc)})
+
+    _audit(db, actor_id=actor_id, action="timetable_imported", entity_type="timetable_entry", entity_id=None, details=f"created={created};updated={updated};errors={len(errors)}")
+    db.commit()
+    return {"created": created, "updated": updated, "skipped": len(errors), "errors": errors}

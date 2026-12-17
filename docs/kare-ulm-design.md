@@ -497,6 +497,7 @@ No phase is marked complete until implementation, tests, and required platform c
 
 ### Phase 6 — Timetable, Reports and Exports
 - Regular/custom session generation from timetable, attendance analytics, PDF reports (single student/session/class/subject/date range/semester) with explicit actual vs inferred/missing events, CSV/XLSX exports/imports, branding, tests.
+- **Implemented (2026-12-18):** idempotent timetable→scheduled-session generation for a date range (IST times, duplicate-safe); timetable CSV/XLSX import with per-row savepoint errors; attendance analytics endpoint + Reports-page summary distinguishing recorded present/absent/late from unmarked-missing (`inferred` is always 0 — attendance is never fabricated); attendance CSV/PDF/XLSX filtered by session/date range (IST)/class/subject/student; single-student PDF report; students XLSX (students + enrollments). Tests in `backend/tests/test_phase6_reports.py`.
 
 ### Phase 7 — Semester Management
 - Semester creation/activation, imports for students/faculty/classes/subjects/schedules, enrollment/assignment updates, historical preservation, export/import round-trip and rollover tests.

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -45,6 +45,12 @@ class PracticalSessionCreate(BaseModel):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     notes: str | None = None
+
+
+class SessionGenerateRequest(BaseModel):
+    date_from: date
+    date_to: date
+    lab_id: str | None = None
 
 
 class PracticalSessionOut(BaseModel):
