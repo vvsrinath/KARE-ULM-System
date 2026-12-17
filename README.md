@@ -401,7 +401,7 @@ No hardcoded credentials or fixed lab IPs in source.
 - Student client examination mode shows the current exam/seat and marks exam attendance (faculty still creates and controls exams from the dashboard).
 - Plain HTTP on the lab LAN; no HTTPS/TLS setup or certificate management yet.
 - Dashboard live WebSocket currently broadcasts device heartbeat updates; other counters refresh via 15-second polling or page refresh.
-- Student management is import/list/detail; no dashboard edit/delete form for individual students.
+- Student management is import/list/detail plus dashboard edit/deactivate (soft deactivate; history retained).
 - No dashboard password-reset endpoint; use `bootstrap_admin.py` locally to reset/create an admin.
 - Reports are attendance CSV/PDF and devices/computers XLSX; no additional report templates yet.
 
