@@ -73,6 +73,26 @@ Install VirtualBox (free) on your Linux PC, create a Windows 10/11 VM
 inside the VM. This is slower than Option A but gives a full interactive
 desktop for installer/kiosk checks.
 
+## Signing installers (optional, for production releases)
+
+The CI-built `.exe` files and locally built installers are **unsigned**.
+Windows SmartScreen will warn on first run ("Windows protected your PC" →
+*More info → Run anyway*). For a production release, sign the executables
+and setup programs with a code-signing certificate (OV/EV from a CA, or an
+Azure Trusted Signing identity) using `signtool`:
+
+```powershell
+signtool sign /fd SHA256 /a "deployment\windows\output\KARE ULM Faculty Server.exe"
+signtool sign /fd SHA256 /a "deployment\windows\output\KARE-ULM-Faculty-Server-Setup.exe"
+signtool verify /pa /v "deployment\windows\output\KARE ULM Faculty Server.exe"
+```
+
+Add a timestamp (`/tr http://timestamp.digicert.com /td SHA256`) so
+signatures stay valid after the certificate expires. Never commit
+certificates or private keys to the repository; keep them in the
+vendor's secure storage (CI can use a protected secret + `signtool`
+step when a certificate is available).
+
 ## What does NOT work for real Windows testing
 
 - **Wine on Linux** cannot reliably test PyInstaller exes, Inno Setup,
