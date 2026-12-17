@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
@@ -21,6 +21,7 @@ from app.schemas.academic import (
     PracticalUpdate,
     SemesterCreate,
     SemesterOut,
+    SemesterRolloverRequest,
     SemesterUpdate,
     SubjectCreate,
     SubjectOut,
@@ -198,4 +199,84 @@ async def import_timetable(
     content = file.file.read()
     return academic_service.import_timetable(
         db, filename=file.filename or "", content=content, actor_id=current_user.user_id
+    )
+
+
+@router.get("/semesters/active", response_model=SemesterOut)
+def active_semester(
+    db: Session = Depends(get_db),
+    _current_user=Depends(require_roles("admin", "faculty")),
+) -> SemesterOut:
+    semester = academic_service.get_active_semester(db)
+    if semester is None:
+        raise HTTPException(status_code=404, detail="No active semester")
+    return SemesterOut.model_validate(semester)
+
+
+@router.post("/semesters/{semester_id}/activate", response_model=SemesterOut)
+def activate_semester(
+    semester_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_roles("admin")),
+) -> SemesterOut:
+    semester = academic_service.activate_semester(db, semester_id, actor_id=current_user.user_id)
+    return SemesterOut.model_validate(semester)
+
+
+@router.post("/semesters/rollover")
+def rollover_semester(
+    payload: SemesterRolloverRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_roles("admin")),
+) -> dict:
+    return academic_service.rollover_semester(
+        db,
+        from_semester_id=payload.from_semester_id,
+        to_semester_id=payload.to_semester_id,
+        copy_assignments=payload.copy_assignments,
+        copy_enrollments=payload.copy_enrollments,
+        copy_timetable=payload.copy_timetable,
+        actor_id=current_user.user_id,
+    )
+
+
+@router.get("/semesters/{semester_id}/package.xlsx")
+def export_semester_package(
+    semester_id: int,
+    db: Session = Depends(get_db),
+    _current_user=Depends(require_roles("admin", "faculty")),
+) -> Response:
+    from app.services import semester_package_service
+
+    content = semester_package_service.export_semester_package(db, semester_id)
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f'attachment; filename="kare-ulm-semester-{semester_id}.xlsx"'
+        },
+    )
+
+
+@router.post("/semesters/import-package")
+async def import_semester_package(
+    file: UploadFile = File(...),
+    new_academic_year_name: str | None = Form(default=None),
+    new_start_year: int | None = Form(default=None),
+    new_end_year: int | None = Form(default=None),
+    new_semester_number: int | None = Form(default=None),
+    db: Session = Depends(get_db),
+    current_user=Depends(require_roles("admin")),
+) -> dict:
+    from app.services import semester_package_service
+
+    content = file.file.read()
+    return semester_package_service.import_semester_package(
+        db,
+        content=content,
+        actor_id=current_user.user_id,
+        new_academic_year_name=new_academic_year_name,
+        new_start_year=new_start_year,
+        new_end_year=new_end_year,
+        new_semester_number=new_semester_number,
     )

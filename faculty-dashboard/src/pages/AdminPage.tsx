@@ -32,6 +32,16 @@ export function AdminPage() {
   const [result, setResult] = useState<SheetSummary | null>(null)
   const [resetBusy, setResetBusy] = useState(false)
   const [resetMessage, setResetMessage] = useState('')
+  const [fromSemesterId, setFromSemesterId] = useState('')
+  const [toSemesterId, setToSemesterId] = useState('')
+  const [exportSemesterId, setExportSemesterId] = useState('')
+  const [packageFile, setPackageFile] = useState<File | null>(null)
+  const [newYearName, setNewYearName] = useState('')
+  const [newStartYear, setNewStartYear] = useState('')
+  const [newEndYear, setNewEndYear] = useState('')
+  const [newSemesterNumber, setNewSemesterNumber] = useState('')
+  const [semesterBusy, setSemesterBusy] = useState(false)
+  const [semesterMessage, setSemesterMessage] = useState('')
 
   const download = async (path: string, filename: string) => {
     setError('')
@@ -111,6 +121,55 @@ export function AdminPage() {
     } finally {
       setResetBusy(false)
     }
+  }
+
+  const rolloverSemester = async () => {
+    const fromId = Number(fromSemesterId)
+    const toId = Number(toSemesterId)
+    if (!fromId || !toId) { setError('Enter both source and target semester numbers (IDs).'); return }
+    if (!window.confirm('Copy classes, faculty assignments, student enrollments and timetable from the source semester to the target semester? The source semester is not changed.')) return
+    setSemesterBusy(true); setError(''); setSemesterMessage('')
+    try {
+      const res = await api.post<{ sections_created: number; assignments_created: number; enrollments_created: number; timetable_created: number }>(
+        '/api/academic/semesters/rollover',
+        { from_semester_id: fromId, to_semester_id: toId },
+      )
+      setSemesterMessage(
+        `Rollover done. Classes: ${res.sections_created}, Faculty assignments: ${res.assignments_created}, ` +
+        `Student enrollments: ${res.enrollments_created}, Timetable entries: ${res.timetable_created}.`,
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Semester rollover failed')
+    } finally { setSemesterBusy(false) }
+  }
+
+  const downloadPackage = async () => {
+    const id = Number(exportSemesterId)
+    if (!id) { setError('Enter a semester ID to export.'); return }
+    setError('')
+    try {
+      await api.download(`/api/academic/semesters/${id}/package.xlsx`, `kare-ulm-semester-${id}.xlsx`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Package download failed')
+    }
+  }
+
+  const uploadPackage = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!packageFile) return
+    setSemesterBusy(true); setError(''); setSemesterMessage('')
+    try {
+      const extra: Record<string, string> = {}
+      if (newYearName.trim()) extra.new_academic_year_name = newYearName.trim()
+      if (newStartYear.trim()) extra.new_start_year = newStartYear.trim()
+      if (newEndYear.trim()) extra.new_end_year = newEndYear.trim()
+      if (newSemesterNumber.trim()) extra.new_semester_number = newSemesterNumber.trim()
+      const res = await api.upload<{ semester_id: number; errors: unknown[] }>('/api/academic/semesters/import-package', packageFile, 'file', extra)
+      setSemesterMessage(`Semester package imported as semester ${res.semester_id}. Errors: ${res.errors.length}.`)
+      setPackageFile(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Package upload failed')
+    } finally { setSemesterBusy(false) }
   }
 
   if (!isAdmin) {
@@ -237,7 +296,7 @@ export function AdminPage() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <h3 className="font-semibold text-slate-900 mb-2">3. Reset</h3>
+        <h3 className="font-semibold text-slate-900 mb-2">4. Reset</h3>
         <p className="text-sm text-slate-600 mb-3">
           Administrator controls to refresh this app, reset the software (previous semester is archived first), or restart the faculty server.
         </p>
@@ -269,6 +328,34 @@ export function AdminPage() {
         <p className="mt-2 text-xs text-slate-500">
           “Reset PWA” clears the cached app on this device only and reloads it fresh. “Reset software” archives the semester to its local folder before starting fresh. Restart works on the installed faculty PC (the server restarts itself and this page reconnects).
         </p>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <h3 className="font-semibold text-slate-900 mb-2">3. Semesters</h3>
+        <p className="text-sm text-slate-600 mb-3">
+          Copy a semester forward (classes, faculty assignments, student enrollments and timetable), or
+          download a semester package (.xlsx) and upload it to recreate the semester elsewhere. The source semester is never changed.
+        </p>
+        {semesterMessage && (
+          <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{semesterMessage}</div>
+        )}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <label className="text-sm"><span className="text-slate-700">From semester ID</span><input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={fromSemesterId} onChange={(e) => setFromSemesterId(e.target.value)} placeholder="e.g. 2" /></label>
+          <label className="text-sm"><span className="text-slate-700">To semester ID</span><input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={toSemesterId} onChange={(e) => setToSemesterId(e.target.value)} placeholder="e.g. 4" /></label>
+          <div className="flex items-end"><button disabled={semesterBusy} className="rounded-lg bg-brand-900 px-4 py-2 text-sm text-white disabled:opacity-60" onClick={() => void rolloverSemester()}>{semesterBusy ? 'Working…' : 'Copy to next semester'}</button></div>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <label className="text-sm"><span className="text-slate-700">Export semester ID</span><input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={exportSemesterId} onChange={(e) => setExportSemesterId(e.target.value)} placeholder="e.g. 2" /></label>
+          <div className="flex items-end"><button className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm" onClick={() => void downloadPackage()}>Download semester package</button></div>
+        </div>
+        <form className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3" onSubmit={uploadPackage}>
+          <label className="text-sm md:col-span-3"><span className="text-slate-700">Import package file (.xlsx) — leave the new year fields blank to recreate the same semester, or fill them to create it as a new year/semester</span><input className="mt-1 block w-full text-sm" type="file" accept=".xlsx" onChange={(e) => setPackageFile(e.target.files?.[0] ?? null)} /></label>
+          <label className="text-sm"><span className="text-slate-700">New academic year (optional)</span><input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={newYearName} onChange={(e) => setNewYearName(e.target.value)} placeholder="e.g. 2027-2028" /></label>
+          <label className="text-sm"><span className="text-slate-700">Start year</span><input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={newStartYear} onChange={(e) => setNewStartYear(e.target.value)} /></label>
+          <label className="text-sm"><span className="text-slate-700">End year</span><input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={newEndYear} onChange={(e) => setNewEndYear(e.target.value)} /></label>
+          <label className="text-sm"><span className="text-slate-700">New semester number</span><input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={newSemesterNumber} onChange={(e) => setNewSemesterNumber(e.target.value)} /></label>
+          <div className="flex items-end"><button disabled={semesterBusy || !packageFile} className="rounded-lg bg-brand-900 px-4 py-2 text-sm text-white disabled:opacity-60">{semesterBusy ? 'Uploading…' : 'Import package'}</button></div>
+        </form>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -16,6 +16,7 @@ from app.models.academic import (
     FacultyAssignment,
     Practical,
     Semester,
+    StudentEnrollment,
     Subject,
     TimetableEntry,
 )
@@ -664,3 +665,220 @@ def import_timetable(db: Session, *, filename: str, content: bytes, actor_id: st
     _audit(db, actor_id=actor_id, action="timetable_imported", entity_type="timetable_entry", entity_id=None, details=f"created={created};updated={updated};errors={len(errors)}")
     db.commit()
     return {"created": created, "updated": updated, "skipped": len(errors), "errors": errors}
+
+
+# ---------------------------------------------------------------------------
+# Semester activation and rollover (Phase 7)
+# ---------------------------------------------------------------------------
+
+def activate_semester(db: Session, semester_id: int, *, actor_id: str | None = None) -> Semester:
+    """Make one semester active within its academic year (others deactivated)."""
+    target = _get_or_404(db, Semester, semester_id, "Semester")
+    siblings = (
+        db.query(Semester)
+        .filter(
+            Semester.academic_year_id == target.academic_year_id,
+            Semester.id != target.id,
+        )
+        .all()
+    )
+    for sem in siblings:
+        if sem.is_active:
+            sem.is_active = False
+            db.add(sem)
+    target.is_active = True
+    db.add(target)
+    _audit(
+        db,
+        actor_id=actor_id,
+        action="semester_activated",
+        entity_type="semester",
+        entity_id=str(target.id),
+        details=f"semester_number={target.semester_number};academic_year_id={target.academic_year_id}",
+    )
+    db.commit()
+    db.refresh(target)
+    return target
+
+
+def get_active_semester(db: Session) -> Semester | None:
+    """Latest active semester (latest academic year first)."""
+    return (
+        db.query(Semester)
+        .join(AcademicYear, AcademicYear.id == Semester.academic_year_id)
+        .filter(Semester.is_active.is_(True))
+        .order_by(AcademicYear.start_year.desc(), Semester.semester_number.desc())
+        .first()
+    )
+
+
+def rollover_semester(
+    db: Session,
+    *,
+    from_semester_id: int,
+    to_semester_id: int,
+    copy_assignments: bool = True,
+    copy_enrollments: bool = True,
+    copy_timetable: bool = True,
+    actor_id: str | None = None,
+) -> dict:
+    """Copy classes (and optionally assignments/enrollments/timetable)
+    from one semester to another. Source history is never modified.
+    Idempotent: existing target rows are skipped."""
+    if from_semester_id == to_semester_id:
+        raise HTTPException(status_code=400, detail="Source and target semesters must differ")
+    source = _get_or_404(db, Semester, from_semester_id, "Source semester")
+    target = _get_or_404(db, Semester, to_semester_id, "Target semester")
+
+    counts = {"sections_created": 0, "sections_skipped": 0, "assignments_created": 0,
+              "enrollments_created": 0, "timetable_created": 0}
+    section_map: dict[int, ClassSection] = {}
+
+    source_sections = db.query(ClassSection).filter(ClassSection.semester_id == source.id).all()
+    for section in source_sections:
+        existing = (
+            db.query(ClassSection)
+            .filter(
+                ClassSection.department_id == section.department_id,
+                ClassSection.semester_id == target.id,
+                ClassSection.year_number == section.year_number,
+                ClassSection.name == section.name,
+            )
+            .first()
+        )
+        if existing is None:
+            existing = ClassSection(
+                department_id=section.department_id,
+                semester_id=target.id,
+                name=section.name,
+                year_number=section.year_number,
+                is_active=True,
+            )
+            db.add(existing)
+            db.flush()
+            counts["sections_created"] += 1
+        else:
+            counts["sections_skipped"] += 1
+        section_map[section.id] = existing
+
+    if copy_assignments:
+        source_assignments = (
+            db.query(FacultyAssignment)
+            .filter(FacultyAssignment.class_section_id.in_([s.id for s in source_sections]))
+            .all()
+        ) if source_sections else []
+        for assignment in source_assignments:
+            target_section = section_map[assignment.class_section_id]
+            exists = (
+                db.query(FacultyAssignment)
+                .filter(
+                    FacultyAssignment.user_id == assignment.user_id,
+                    FacultyAssignment.class_section_id == target_section.id,
+                    FacultyAssignment.subject_id == assignment.subject_id,
+                    FacultyAssignment.practical_id == assignment.practical_id,
+                    FacultyAssignment.academic_year_id == target.academic_year_id,
+                )
+                .first()
+            )
+            if exists is None:
+                db.add(
+                    FacultyAssignment(
+                        user_id=assignment.user_id,
+                        class_section_id=target_section.id,
+                        subject_id=assignment.subject_id,
+                        practical_id=assignment.practical_id,
+                        academic_year_id=target.academic_year_id,
+                        is_active=True,
+                    )
+                )
+                db.flush()
+                counts["assignments_created"] += 1
+
+    if copy_enrollments:
+        source_enrollments = (
+            db.query(StudentEnrollment)
+            .filter(
+                StudentEnrollment.semester_id == source.id,
+                StudentEnrollment.status == "active",
+            )
+            .all()
+        )
+        for enrollment in source_enrollments:
+            target_section = section_map.get(enrollment.class_section_id)
+            if target_section is None:
+                continue
+            exists = (
+                db.query(StudentEnrollment)
+                .filter(
+                    StudentEnrollment.student_id == enrollment.student_id,
+                    StudentEnrollment.academic_year_id == target.academic_year_id,
+                    StudentEnrollment.semester_id == target.id,
+                    StudentEnrollment.class_section_id == target_section.id,
+                )
+                .first()
+            )
+            if exists is None:
+                db.add(
+                    StudentEnrollment(
+                        student_id=enrollment.student_id,
+                        academic_year_id=target.academic_year_id,
+                        semester_id=target.id,
+                        class_section_id=target_section.id,
+                        status="active",
+                    )
+                )
+                db.flush()
+                counts["enrollments_created"] += 1
+
+    if copy_timetable:
+        source_entries = (
+            db.query(TimetableEntry)
+            .filter(TimetableEntry.class_section_id.in_([s.id for s in source_sections]))
+            .all()
+        ) if source_sections else []
+        for entry in source_entries:
+            target_section = section_map[entry.class_section_id]
+            exists = (
+                db.query(TimetableEntry)
+                .filter(
+                    TimetableEntry.class_section_id == target_section.id,
+                    TimetableEntry.subject_id == entry.subject_id,
+                    TimetableEntry.practical_id == entry.practical_id,
+                    TimetableEntry.faculty_user_id == entry.faculty_user_id,
+                    TimetableEntry.day_of_week == entry.day_of_week,
+                    TimetableEntry.start_time == entry.start_time,
+                    TimetableEntry.end_time == entry.end_time,
+                )
+                .first()
+            )
+            if exists is None:
+                db.add(
+                    TimetableEntry(
+                        class_section_id=target_section.id,
+                        subject_id=entry.subject_id,
+                        practical_id=entry.practical_id,
+                        faculty_user_id=entry.faculty_user_id,
+                        day_of_week=entry.day_of_week,
+                        start_time=entry.start_time,
+                        end_time=entry.end_time,
+                        lab_id=entry.lab_id,
+                        is_active=True,
+                    )
+                )
+                db.flush()
+                counts["timetable_created"] += 1
+
+    _audit(
+        db,
+        actor_id=actor_id,
+        action="semester_rollover",
+        entity_type="semester",
+        entity_id=str(target.id),
+        details=f"from_semester={source.id};" + ";".join(f"{k}={v}" for k, v in counts.items()),
+    )
+    db.commit()
+    return {
+        "from_semester_id": source.id,
+        "to_semester_id": target.id,
+        **counts,
+    }

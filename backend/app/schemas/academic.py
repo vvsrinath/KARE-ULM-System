@@ -73,6 +73,14 @@ class SemesterOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class SemesterRolloverRequest(BaseModel):
+    from_semester_id: int
+    to_semester_id: int
+    copy_assignments: bool = True
+    copy_enrollments: bool = True
+    copy_timetable: bool = True
+
+
 # --- Class Section ---
 class ClassSectionCreate(BaseModel):
     department_id: int
