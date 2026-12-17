@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { BRAND } from '../branding'
 import { useAuth } from '../context/AuthContext'
 import { ErrorBanner } from '../components/ErrorBanner'
+import { setToken } from '../services/api'
 
 type LoginRole = 'admin' | 'faculty'
 
@@ -30,6 +31,24 @@ function EyeIcon({ hidden }: { hidden: boolean }) {
 export function LoginPage() {
   const { user, login } = useAuth()
   const location = useLocation()
+  const [setupNeeded, setSetupNeeded] = useState<boolean | null>(null)
+  const [setupFullName, setSetupFullName] = useState('Srinath V V')
+  const [setupUsername, setSetupUsername] = useState('admin')
+  const [setupPassword, setSetupPassword] = useState('')
+  const [setupConfirm, setSetupConfirm] = useState('')
+  const [setupShowPassword, setSetupShowPassword] = useState(false)
+  const [setupLicenceKey, setSetupLicenceKey] = useState('')
+  const [setupBusy, setSetupBusy] = useState(false)
+  const [setupError, setSetupError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/v1/setup/status', { cache: 'no-store' })
+      .then(async (r) => (r.ok ? ((await r.json()) as { initialized: boolean }) : { initialized: true }))
+      .then((s) => { if (!cancelled) setSetupNeeded(!s.initialized) })
+      .catch(() => { if (!cancelled) setSetupNeeded(false) })
+    return () => { cancelled = true }
+  }, [])
   // Administrator is the default choice on this device.
   const [roleChoice, setRoleChoice] = useState<LoginRole>('admin')
   const [username, setUsername] = useState('admin')
@@ -50,6 +69,34 @@ export function LoginPage() {
       setUsername('admin')
     } else if (username === 'admin') {
       setUsername('')
+    }
+  }
+
+  const onSetupSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setSetupError('')
+    if (setupPassword.length < 8) { setSetupError('Password must be at least 8 characters.'); return }
+    if (setupPassword !== setupConfirm) { setSetupError('The two passwords do not match.'); return }
+    setSetupBusy(true)
+    try {
+      const res = await fetch('/api/v1/setup/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: setupUsername.trim(),
+          full_name: setupFullName.trim(),
+          password: setupPassword,
+          licence_public_key: setupLicenceKey.trim() || null,
+        }),
+      })
+      const body = (await res.json().catch(() => null)) as { access_token?: string; detail?: string } | null
+      if (!res.ok) throw new Error(body?.detail || 'Setup failed. Please try again.')
+      if (body?.access_token) setToken(body.access_token)
+      window.location.replace('/')
+    } catch (err) {
+      setSetupError(err instanceof Error ? err.message : 'Setup failed. Please try again.')
+    } finally {
+      setSetupBusy(false)
     }
   }
 
@@ -83,6 +130,96 @@ export function LoginPage() {
         <span className="block text-sm font-semibold">{label}</span>
         <span className={`mt-0.5 block text-xs ${active ? 'text-blue-100' : 'text-slate-500'}`}>{hint}</span>
       </button>
+    )
+  }
+
+  if (setupNeeded === null) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#eef1f6] p-4">
+        <p className="text-sm text-slate-500">Loading KARE ULM…</p>
+      </div>
+    )
+  }
+
+  if (setupNeeded) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#eef1f6] p-4">
+        <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="mb-6 flex justify-center">
+            <img src="/kare-logo.png" alt="Kalasalingam Academy of Research and Education logo" className="block h-auto w-full max-w-[340px] object-contain" />
+          </div>
+          <div className="mb-6 text-center">
+            <h1 className="text-lg font-semibold text-slate-900">Welcome to KARE ULM</h1>
+            <p className="mt-2 text-sm text-slate-600">
+              First-time setup for this laboratory. Create the administrator account — this will be the
+              only administrator account, and only this account can add faculty and students.
+            </p>
+          </div>
+          <ErrorBanner message={setupError} />
+          <form className="mt-4 space-y-4" onSubmit={onSetupSubmit}>
+            <label className="block text-sm">
+              <span className="text-slate-700">Administrator name</span>
+              <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={setupFullName} onChange={(e) => setSetupFullName(e.target.value)} required autoComplete="name" />
+            </label>
+            <label className="block text-sm">
+              <span className="text-slate-700">Username</span>
+              <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={setupUsername} onChange={(e) => setSetupUsername(e.target.value)} required minLength={3} autoComplete="username" />
+            </label>
+            <label className="block text-sm">
+              <span className="text-slate-700">Password</span>
+              <span className="relative mt-1 block">
+                <input
+                  className="w-full rounded-lg border border-slate-300 py-2 pl-3 pr-11"
+                  type={setupShowPassword ? 'text' : 'password'}
+                  value={setupPassword}
+                  onChange={(e) => setSetupPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="Choose a password (8+ characters)"
+                />
+                <button
+                  type="button"
+                  aria-label={setupShowPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setSetupShowPassword((v) => !v)}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 hover:text-slate-800"
+                >
+                  <EyeIcon hidden={setupShowPassword} />
+                </button>
+              </span>
+            </label>
+            <label className="block text-sm">
+              <span className="text-slate-700">Confirm password</span>
+              <input
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                type={setupShowPassword ? 'text' : 'password'}
+                value={setupConfirm}
+                onChange={(e) => setSetupConfirm(e.target.value)}
+                required
+                autoComplete="new-password"
+                placeholder="Enter the password again"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="text-slate-700">Vendor licence public key (optional)</span>
+              <textarea
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                value={setupLicenceKey}
+                onChange={(e) => setSetupLicenceKey(e.target.value)}
+                rows={2}
+                placeholder="Paste the public key from the vendor, or leave blank and add it later"
+              />
+              <span className="mt-1 block text-xs text-slate-500">You can import signed licence files later from the Admin page once a key is configured.</span>
+            </label>
+            <button disabled={setupBusy} className="w-full rounded-lg bg-brand-900 py-2.5 font-medium text-white disabled:opacity-60">
+              {setupBusy ? 'Creating administrator…' : 'Create administrator and sign in'}
+            </button>
+          </form>
+          <p className="mt-5 text-center text-xs text-slate-500">
+            Keep this password safe. It cannot be recovered from the software.
+          </p>
+        </div>
+      </div>
     )
   }
 

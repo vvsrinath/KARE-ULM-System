@@ -509,6 +509,7 @@ No phase is marked complete until implementation, tests, and required platform c
 
 ### Phase 9 — Installation and Deployment
 - PyInstaller builds, Inno Setup faculty/student installers, Task Scheduler supervisor/startup/firewall, first-run wizard, student kiosk stage integration, upgrade/migration path, removal/rollback, unsigned/signed installer documentation, Windows build verification.
+- **Implemented (2026-12-18):** first-run wizard in the dashboard — a fresh install's login page detects zero administrator accounts (`GET /api/v1/setup/status`) and shows create-administrator setup (default name Srinath V V, username `admin`, show/hide password, optional vendor licence public key stored in DB settings and honoured by licence verification); `POST /api/v1/setup/admin` refuses once any administrator exists and signs the new admin straight in. Verified live on a fresh database (wizard → dashboard as Administrator). Installer signing notes in `docs/windows-testing.md` (unsigned by default; `signtool` commands for a code-signing certificate).
 
 ### Phase 10 — QA and Acceptance
 - Multi-computer LAN test: startup, login, publish/start/end, attendance, disconnection, server shutdown/recovery, kiosk activation/recovery, subscription expiry/offline renewal, semester rollover, app upgrade, backup/restore. Document evidence and known limitations.

@@ -17,7 +17,7 @@ def licence_status(
     effective = licence_service.effective_licence(db, now=utcnow())
     return {
         **effective,
-        "public_key_configured": bool((settings.licence_public_key or "").strip()),
+        "public_key_configured": licence_service.public_key_configured(db),
         "grace_days": int(settings.licence_grace_days or 0),
     }
 

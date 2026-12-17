@@ -7,6 +7,7 @@ from app.api.v1.health import router as health_router
 from app.api.v1.installation import router as installation_router
 from app.api.v1.licence import router as licence_router
 from app.api.v1.semester import router as semester_router
+from app.api.v1.setup import router as setup_router
 from app.api.v1.student_auth import router as student_auth_router
 
 router = APIRouter()
@@ -18,3 +19,4 @@ router.include_router(admin_sheets_router)
 router.include_router(admin_ops_router)
 router.include_router(student_auth_router)
 router.include_router(licence_router)
+router.include_router(setup_router)

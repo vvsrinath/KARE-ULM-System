@@ -30,9 +30,22 @@ def canonical_bytes(payload: dict) -> bytes:
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def verify_envelope(envelope: dict) -> dict:
+def configured_public_key(db: Session | None = None) -> str:
+    """DB setting (set by first-run wizard) wins over the env var."""
+    if db is not None:
+        stored = settings_service.get_setting(db, "licence_public_key")
+        if isinstance(stored, str) and stored.strip():
+            return stored.strip()
+    return (settings.licence_public_key or "").strip()
+
+
+def public_key_configured(db: Session | None = None) -> bool:
+    return bool(configured_public_key(db))
+
+
+def verify_envelope(envelope: dict, public_b64: str | None = None) -> dict:
     """Verify Ed25519 signature with the configured public key; return payload."""
-    public_b64 = (settings.licence_public_key or "").strip()
+    public_b64 = (public_b64 or "").strip() or (settings.licence_public_key or "").strip()
     if not public_b64:
         raise HTTPException(
             status_code=503,
@@ -119,7 +132,7 @@ def import_licence(db: Session, content: bytes, *, actor_id: str | None) -> dict
     if not isinstance(envelope, dict):
         raise HTTPException(status_code=400, detail="Licence file must be a JSON envelope")
 
-    payload = verify_envelope(envelope)
+    payload = verify_envelope(envelope, configured_public_key(db))
     signature_b64 = str(envelope.get("signature") or "")
 
     installation = settings_service.get_installation(db)
