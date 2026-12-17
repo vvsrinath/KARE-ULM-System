@@ -20,13 +20,17 @@ class ClientApi:
         *,
         timeout: float = 5.0,
         client: httpx.Client | None = None,
+        cert_path: str | None = None,
     ) -> None:
         self.base_url = normalize_server_url(server_url)
         if not self.base_url:
             raise ApiError("The lab server address is not configured")
+        self.cert_path = (cert_path or "").strip() or None
+        verify: bool | str = self.cert_path if self.cert_path else True
         self._client = client or httpx.Client(
             base_url=self.base_url,
             timeout=timeout,
+            verify=verify,
             headers={"User-Agent": f"KARE-ULM-Student/{__version__}"},
         )
         self._owns_client = client is None

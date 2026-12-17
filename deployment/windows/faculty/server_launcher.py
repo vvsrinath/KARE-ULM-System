@@ -207,11 +207,41 @@ def acquire_instance_lock(data_dir: Path):
 
 def server_already_running(host: str, port: int) -> bool:
     probe_host = "127.0.0.1" if host in {"0.0.0.0", "::", ""} else host
+    import ssl as _ssl
+
+    for scheme in ("https", "http"):
+        try:
+            context = _ssl._create_unverified_context() if scheme == "https" else None
+            with urllib.request.urlopen(
+                f"{scheme}://{probe_host}:{port}/api/v1/health", timeout=2, context=context
+            ) as response:
+                if response.status == 200 and b"KARE" in response.read():
+                    return True
+        except Exception:
+            continue
+    return False
+
+
+def resolve_https_mode(args) -> tuple[bool, str | None, str | None]:
+    """Decide HTTPS from --https / env / DB setting; return (use, cert, key)."""
+    use_https = bool(getattr(args, "https", False)) or os.environ.get("KARE_ULM_HTTPS", "").strip().lower() in {"1", "true", "yes"}
     try:
-        with urllib.request.urlopen(f"http://{probe_host}:{port}/api/v1/health", timeout=2) as response:
-            return response.status == 200 and b"KARE" in response.read()
-    except Exception:
-        return False
+        from app.database.session import SessionLocal
+        from app.services import tls_service
+
+        if not use_https:
+            with SessionLocal() as db:
+                use_https = tls_service.effective_tls_enabled(db)
+        if use_https:
+            cert, key = tls_service.cert_paths()
+            if cert.exists() and key.exists():
+                return True, str(cert), str(key)
+            print("KARE ULM: TLS is enabled but no certificate was found; falling back to HTTP. Enable TLS from the Admin page first.")
+            return False, None, None
+    except Exception as exc:
+        print(f"KARE ULM: could not check TLS setting ({exc}); using HTTP.")
+        return False, None, None
+    return use_https, None, None
 
 
 def semester_action(action: str, *, build_id: str = "") -> int:
@@ -243,6 +273,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--host", help="Bind address (default from .env / API_HOST)")
     parser.add_argument("--port", type=int, help="Port (default from .env / API_PORT)")
     parser.add_argument("--no-browser", action="store_true", help="Do not open the dashboard")
+    parser.add_argument("--https", action="store_true", help="Serve HTTPS with the generated local certificate (see Admin page TLS)")
     parser.add_argument("--bootstrap-admin", action="store_true", help="Create/update an admin account")
     parser.add_argument("--check", action="store_true", help="Print install information and exit")
     parser.add_argument("--no-restart", action="store_true", help="Exit instead of supervising/restarting the server")
@@ -292,11 +323,23 @@ def main(argv: list[str] | None = None) -> int:
     host = args.host or settings.api_host
     port = args.port or settings.api_port
 
+    use_https, ssl_certfile, ssl_keyfile = resolve_https_mode(args)
+    scheme = "https" if use_https else "http"
+
     print(f"{APP_NAME}")
     print(f"Data directory: {data_dir}")
     print(f"Configuration:  {env_file}")
     print(f"Dashboard:      {dashboard_dir()}")
-    print(f"Listening on:   http://{host}:{port}")
+    print(f"Listening on:   {scheme}://{host}:{port}")
+    if use_https:
+        try:
+            from app.services.tls_service import load_certificate_info
+
+            info = load_certificate_info()
+            if info:
+                print(f"TLS certificate SHA256: {info['fingerprint_display']}")
+        except Exception:
+            pass
 
     if args.check:
         return 0
@@ -305,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
         print("KARE ULM Faculty Server is already running on this PC.")
         if not args.no_browser:
             browser_host = "127.0.0.1" if host in {"0.0.0.0", "::"} else host
-            webbrowser.open(f"http://{browser_host}:{port}/")
+            webbrowser.open(f"{scheme}://{browser_host}:{port}/")
         return 0
 
     if not args.no_browser:
@@ -313,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         threading.Timer(
             1.5,
             webbrowser.open,
-            args=(f"http://{browser_host}:{port}/",),
+            args=(f"{scheme}://{browser_host}:{port}/",),
         ).start()
 
     # Supervise: if the server exits unexpectedly (or the administrator
@@ -321,7 +364,11 @@ def main(argv: list[str] | None = None) -> int:
     # dashboard (and student PCs) reconnect after a PC restart/crash.
     while True:
         try:
-            config = uvicorn.Config(app, host=host, port=port, log_level="info")
+            config_kwargs: dict = {"host": host, "port": port, "log_level": "info"}
+            if use_https and ssl_certfile and ssl_keyfile:
+                config_kwargs["ssl_certfile"] = ssl_certfile
+                config_kwargs["ssl_keyfile"] = ssl_keyfile
+            config = uvicorn.Config(app, **config_kwargs)
             server = uvicorn.Server(config)
             app.state.uvicorn_server = server
             server.run()

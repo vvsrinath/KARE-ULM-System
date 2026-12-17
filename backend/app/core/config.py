@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     # Empty = licence import disabled (semester-build expiry still applies).
     licence_public_key: str = ""
     licence_grace_days: int = 0
+    # Local TLS (optional): when enabled, the packaged launcher serves
+    # HTTPS with the generated certificate in tls_dir.
+    tls_enabled: bool = False
+    tls_dir: str = "./certs"
+    lab_server_hostname: str = ""
     # When true (packaged lab installs), only one administrator account may
     # exist: the account created during first-time setup.
     single_admin_mode: bool = False

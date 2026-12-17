@@ -59,7 +59,7 @@ The repository contains the earlier working KARE ULM laboratory modules plus **P
 - **Later phases of `docs/kare-ulm-design.md` not implemented yet:** Ed25519 `.ulic` vendor licence files (superseded by the chosen “new software build each semester” method above), student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports. Semester expiry lock, countdown, auto-archive and reset **are** implemented.
 - Windows `.exe`/installer binaries and auto-start task behavior cannot be built or tested on Linux. Build scripts, installer, auto-start scripts and launcher logic are committed and launcher-tested, but the actual Windows binaries, scheduled-task registration and PWA install prompt must be built/verified on Windows test machines.
 - The student client displays sessions, allocation and attendance, can mark attendance, and now also shows the active examination + seat and can mark exam attendance (`features.examination_mode = true`).
-- The packaged faculty server runs HTTP on the lab LAN; no HTTPS/TLS certificate setup is included yet.
+- The packaged faculty server runs HTTP on the lab LAN by default; optional local HTTPS (self-signed certificate generated on the faculty PC) can be enabled from the Admin page — see below.
 - Backup restore is intentionally staged as `<database>.restore-pending`; it never overwrites the live database while the server is running. Applying it is a manual, server-stopped step.
 - Student records are managed by CSV/XLSX import, the admin sheet upload, and a per-student edit/deactivate form in the dashboard (linked sign-in account stays in sync).
 - Password reset for other users is done locally with `bootstrap_admin.py`; there is no dashboard password-reset endpoint.
@@ -399,7 +399,7 @@ No hardcoded credentials or fixed lab IPs in source.
 - Approved roadmap items still pending: Ed25519 `.ulic` vendor licence manager (replaced by the adopted new-build-per-semester method), student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports. Semester expiry lock/countdown/auto-archive/reset and always-on PWA auto-start **are** implemented.
 - Windows `.exe` installers, auto-start scheduled-task registration and kiosk behavior must be built and tested on Windows with the provided scripts; they are not built or verified as binaries here.
 - Student client examination mode shows the current exam/seat and marks exam attendance (faculty still creates and controls exams from the dashboard).
-- Plain HTTP on the lab LAN; no HTTPS/TLS setup or certificate management yet.
+- Local HTTPS is optional (Admin → Turn on HTTPS → restart faculty server; packaged launcher serves HTTPS with the generated certificate, fingerprint printed at startup). Student PCs pin the downloaded certificate file in client setup. Default remains plain HTTP on the trusted lab LAN.
 - Dashboard live WebSocket currently broadcasts device heartbeat updates; other counters refresh via 15-second polling or page refresh.
 - Student management is import/list/detail plus dashboard edit/deactivate (soft deactivate; history retained).
 - No dashboard password-reset endpoint; use `bootstrap_admin.py` locally to reset/create an admin.

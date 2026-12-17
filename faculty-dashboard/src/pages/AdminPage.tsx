@@ -47,6 +47,8 @@ export function AdminPage() {
   const [licenceBusy, setLicenceBusy] = useState(false)
   const [licenceMessage, setLicenceMessage] = useState('')
   const [licenceStatus, setLicenceStatus] = useState<{ status: string; valid: boolean; expires_at: string | null; public_key_configured: boolean } | null>(null)
+  const [tlsStatus, setTlsStatus] = useState<{ enabled: boolean; configured: boolean; fingerprint_display: string | null; not_valid_after: string | null } | null>(null)
+  const [tlsBusy, setTlsBusy] = useState(false)
 
   const download = async (path: string, filename: string) => {
     setError('')
@@ -154,6 +156,11 @@ export function AdminPage() {
     } catch {
       setLicenceStatus(null)
     }
+    try {
+      setTlsStatus(await api.get('/api/v1/tls/status'))
+    } catch {
+      setTlsStatus(null)
+    }
   }
 
   const uploadLicence = async (e: React.FormEvent) => {
@@ -168,6 +175,39 @@ export function AdminPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Licence import failed')
     } finally { setLicenceBusy(false) }
+  }
+
+  const loadTlsStatus = async () => {
+    try { setTlsStatus(await api.get('/api/v1/tls/status')) } catch { setTlsStatus(null) }
+  }
+
+  const enableTls = async () => {
+    if (!window.confirm('Turn on HTTPS for this faculty server? After restarting the faculty server, open the dashboard at https://127.0.0.1:8000 and accept the certificate once. Student PCs can pin the downloaded certificate.')) return
+    setTlsBusy(true); setError('')
+    try {
+      const res = await api.post<{ fingerprint_display: string | null }>('/api/v1/tls/enable', {})
+      setLicenceMessage(`HTTPS certificate ready (SHA256 ${res.fingerprint_display ?? ''}). Restart the faculty server below, then reopen the dashboard over HTTPS.`)
+      await loadTlsStatus()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not enable HTTPS')
+    } finally { setTlsBusy(false) }
+  }
+
+  const disableTls = async () => {
+    setTlsBusy(true); setError('')
+    try {
+      await api.post('/api/v1/tls/disable', {})
+      setLicenceMessage('HTTPS turned off. Restart the faculty server to return to normal HTTP.')
+      await loadTlsStatus()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not disable HTTPS')
+    } finally { setTlsBusy(false) }
+  }
+
+  const downloadCertificate = async () => {
+    setError('')
+    try { await api.download('/api/v1/tls/certificate', 'kare-ulm-server.crt') }
+    catch (e) { setError(e instanceof Error ? e.message : 'Certificate download failed') }
   }
 
   const downloadPackage = async () => {
@@ -408,6 +448,31 @@ export function AdminPage() {
             {licenceBusy ? 'Importing…' : 'Import licence'}
           </button>
         </form>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold text-slate-900">HTTPS on this faculty PC (optional)</h3>
+          <button className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" onClick={() => void loadTlsStatus()}>Refresh</button>
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
+          {tlsStatus
+            ? tlsStatus.enabled
+              ? `HTTPS is ON${tlsStatus.fingerprint_display ? ` · certificate SHA256 ${tlsStatus.fingerprint_display}` : ''}${tlsStatus.not_valid_after ? ` · valid until ${formatDateTimeIST(tlsStatus.not_valid_after)}` : ''}. Restart the faculty server (below) after any change.`
+              : 'HTTPS is off (normal lab HTTP). Turning it on creates a certificate on this PC; restart the faculty server afterwards and open https://127.0.0.1:8000.'
+            : 'Load the HTTPS status to see details.'}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {!tlsStatus?.enabled ? (
+            <button disabled={tlsBusy} className="rounded-lg bg-brand-900 px-4 py-2 text-sm text-white disabled:opacity-60" onClick={() => void enableTls()}>{tlsBusy ? 'Working…' : 'Turn on HTTPS'}</button>
+          ) : (
+            <button disabled={tlsBusy} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm disabled:opacity-60" onClick={() => void disableTls()}>Turn off HTTPS</button>
+          )}
+          <button className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm" onClick={() => void downloadCertificate()}>Download certificate for student PCs</button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">
+          Copy the downloaded certificate to student PCs and select it in the student client setup (“Certificate file”) when using HTTPS. On this PC, accept the certificate once in the browser after restarting.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

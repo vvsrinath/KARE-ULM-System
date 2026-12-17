@@ -71,9 +71,13 @@ class SetupDialog(QDialog):
         self.port.setRange(1, 65535)
         self.port.setValue(8000)
         self.use_https = QCheckBox("Use HTTPS (only if the lab server was configured for it)")
+        self.cert_path = QLineEdit()
+        self.cert_path.setPlaceholderText("Optional: path to kare-ulm-server.crt from the faculty PC")
+        self.cert_path.setText(self.config.server_cert_path)
         form.addRow("Lab server name or IP", self.host)
         form.addRow("Port", self.port)
         form.addRow("", self.use_https)
+        form.addRow("Certificate file (HTTPS)", self.cert_path)
         root.addLayout(form)
 
         initial = self.config.server_url or os.environ.get(SERVER_ENV, "").strip()
@@ -117,7 +121,7 @@ class SetupDialog(QDialog):
             return False
 
         try:
-            with ClientApi(url) as api:
+            with ClientApi(url, cert_path=self.cert_path.text().strip() or None) as api:
                 health = api.health()
                 client_config = api.config()
         except (ApiError, ConfigError) as exc:
@@ -132,6 +136,7 @@ class SetupDialog(QDialog):
         if not self.test_connection():
             return
         self.config.server_url = self.server_url()
+        self.config.server_cert_path = self.cert_path.text().strip()
         try:
             save_config(self.config, self.config_file)
         except ConfigError as exc:

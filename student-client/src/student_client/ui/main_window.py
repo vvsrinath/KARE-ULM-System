@@ -267,7 +267,7 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            with ClientApi(self.config.server_url) as api:
+            with ClientApi(self.config.server_url, cert_path=self.config.server_cert_path or None) as api:
                 result = api.student_login(
                     register_no=register_no,
                     password=password,
@@ -336,7 +336,7 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            with ClientApi(self.config.server_url) as api:
+            with ClientApi(self.config.server_url, cert_path=self.config.server_cert_path or None) as api:
                 health = api.health()
                 client_config = api.config()
                 try:
@@ -478,7 +478,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, SHORT_NAME, "There is no active examination to mark.")
             return
         try:
-            with ClientApi(self.config.server_url) as api:
+            with ClientApi(self.config.server_url, cert_path=self.config.server_cert_path or None) as api:
                 result = api.mark_exam_attendance(
                     device_id=self.config.device_id,
                     exam_session_id=self.current_exam_id,
@@ -497,7 +497,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, SHORT_NAME, "There is no active session to mark.")
             return
         try:
-            with ClientApi(self.config.server_url) as api:
+            with ClientApi(self.config.server_url, cert_path=self.config.server_cert_path or None) as api:
                 result = api.mark_attendance(
                     device_id=self.config.device_id,
                     session_id=self.current_session_id,
@@ -519,7 +519,7 @@ class MainWindow(QMainWindow):
 
         code = self.code_edit.text().strip() or None
         try:
-            with ClientApi(self.config.server_url) as api:
+            with ClientApi(self.config.server_url, cert_path=self.config.server_cert_path or None) as api:
                 result = api.enroll(
                     device_id=self.config.device_id,
                     device_name=self.config.device_name,

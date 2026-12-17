@@ -21,6 +21,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--reset-config", action="store_true", help="Delete the local configuration and exit")
     parser.add_argument("--check", action="store_true", help="Check the server connection and exit")
     parser.add_argument("--kiosk", action="store_true", help="Start fullscreen (supervised kiosk launch)")
+    parser.add_argument("--cert", default="", help="Path to the faculty server certificate (HTTPS pinning)")
     return parser
 
 
@@ -38,6 +39,13 @@ def main(argv: list[str] | None = None) -> int:
 
         config = load_config(target)
 
+        if args.cert:
+            config.server_cert_path = args.cert
+            save_config(config, target)
+            print(f"Server certificate saved: {config.server_cert_path}")
+            if not args.server and not args.check:
+                return 0
+
         if args.server:
             config.server_url = normalize_server_url(args.server)
             save_config(config, target)
@@ -49,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
             if not config.server_url:
                 print("No lab server is configured. Run the app or pass --server.", file=sys.stderr)
                 return 2
-            with ClientApi(config.server_url) as api:
+            with ClientApi(config.server_url, cert_path=config.server_cert_path or None) as api:
                 health = api.health()
                 client_config = api.config()
             print(

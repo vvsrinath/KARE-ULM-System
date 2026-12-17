@@ -35,6 +35,7 @@ class ClientConfig:
     app_version: str = __version__
     student_register_no: str = ""
     student_token: str = ""
+    server_cert_path: str = ""
 
     @property
     def is_configured(self) -> bool:
@@ -143,6 +144,7 @@ def load_config(path: Path | None = None) -> ClientConfig:
         app_version=str(data.get("app_version") or __version__),
         student_register_no=str(data.get("student_register_no") or "").strip(),
         student_token=str(data.get("student_token") or "").strip(),
+        server_cert_path=str(data.get("server_cert_path") or "").strip(),
     )
 
 
