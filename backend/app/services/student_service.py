@@ -269,3 +269,44 @@ def import_students(db: Session, file: UploadFile, *, actor_id: str | None = Non
 
     db.commit()
     return StudentImportResponse(created=created, updated=updated, skipped=skipped, errors=errors)
+
+
+def update_student(db: Session, student_id: int, payload, *, actor_id: str | None = None) -> StudentOut:
+    """Edit a student record (name/email/department/active).
+
+    Deactivation is soft (`is_active=False`); enrollments and history
+    are retained. The linked sign-in account (if any) is kept in sync.
+    """
+    from app.models.academic import Department as _Department
+
+    student = db.get(Student, student_id)
+    if student is None:
+        raise HTTPException(status_code=404, detail="Student not found")
+    changes: list[str] = []
+    if payload.full_name is not None:
+        student.full_name = payload.full_name.strip()
+        changes.append("full_name")
+    if payload.email is not None:
+        student.email = payload.email.strip() or None
+        changes.append("email")
+    if payload.department_id is not None:
+        if db.get(_Department, payload.department_id) is None:
+            raise HTTPException(status_code=400, detail="department_id not found")
+        student.department_id = payload.department_id
+        changes.append("department_id")
+    if payload.is_active is not None:
+        student.is_active = bool(payload.is_active)
+        changes.append(f"is_active={bool(payload.is_active)}")
+    db.add(student)
+    db.flush()
+
+    # Keep the linked login account (registration-number username) in sync.
+    from app.services.student_auth_service import ensure_linked_user
+
+    ensure_linked_user(db, student, commit=False)
+
+    if changes:
+        _audit(db, actor_id=actor_id, action="student_updated", entity_id=str(student.id), details=",".join(changes) + f";register_no={student.register_no}")
+    db.commit()
+    db.refresh(student)
+    return StudentOut.model_validate(student)

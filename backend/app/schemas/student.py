@@ -29,6 +29,13 @@ class StudentDetailOut(StudentOut):
     enrollments: list[StudentEnrollmentOut] = []
 
 
+class StudentUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=1, max_length=200)
+    email: str | None = None
+    department_id: int | None = None
+    is_active: bool | None = None
+
+
 class StudentsListResponse(BaseModel):
     items: list[StudentOut]
 

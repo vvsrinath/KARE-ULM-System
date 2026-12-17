@@ -36,10 +36,21 @@ export function ReportsPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
 
+  const [classSections, setClassSections] = useState<{ id: number; name: string }[]>([])
+  const [subjects, setSubjects] = useState<{ id: number; code: string; name: string }[]>([])
+  const [classSectionId, setClassSectionId] = useState('')
+  const [subjectId, setSubjectId] = useState('')
+
   useEffect(() => {
     api.get<unknown>('/api/operations/sessions')
       .then((data) => setSessions(listItems<Session>(data)))
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Failed to load sessions'))
+    api.get<unknown>('/api/academic/class-sections')
+      .then((data) => setClassSections(listItems<{ id: number; name: string }>(data)))
+      .catch(() => setClassSections([]))
+    api.get<unknown>('/api/academic/subjects')
+      .then((data) => setSubjects(listItems<{ id: number; code: string; name: string }>(data)))
+      .catch(() => setSubjects([]))
   }, [])
 
   const attendanceParams = () => {
@@ -47,6 +58,8 @@ export function ReportsPage() {
     if (sessionId) params.set('session_id', sessionId)
     if (dateFrom) params.set('date_from', dateFrom)
     if (dateTo) params.set('date_to', dateTo)
+    if (classSectionId) params.set('class_section_id', classSectionId)
+    if (subjectId) params.set('subject_id', subjectId)
     const qs = params.toString()
     return qs ? `?${qs}` : ''
   }
@@ -109,7 +122,21 @@ export function ReportsPage() {
           </label>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <label className="block text-sm">
+            <span className="text-slate-700">Class / section</span>
+            <select className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" value={classSectionId} onChange={(e) => setClassSectionId(e.target.value)}>
+              <option value="">All classes</option>
+              {classSections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm">
+            <span className="text-slate-700">Subject</span>
+            <select className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+              <option value="">All subjects</option>
+              {subjects.map((s) => <option key={s.id} value={s.id}>{s.code} — {s.name}</option>)}
+            </select>
+          </label>
           <label className="block text-sm">
             <span className="text-slate-700">From date (IST)</span>
             <input type="date" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />

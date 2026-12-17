@@ -61,7 +61,7 @@ The repository contains the earlier working KARE ULM laboratory modules plus **P
 - The student client displays sessions, allocation and attendance, can mark attendance, and now also shows the active examination + seat and can mark exam attendance (`features.examination_mode = true`).
 - The packaged faculty server runs HTTP on the lab LAN; no HTTPS/TLS certificate setup is included yet.
 - Backup restore is intentionally staged as `<database>.restore-pending`; it never overwrites the live database while the server is running. Applying it is a manual, server-stopped step.
-- Student records are managed by CSV/XLSX import and viewing (list/detail); there is no per-student edit/delete form in the dashboard yet.
+- Student records are managed by CSV/XLSX import, the admin sheet upload, and a per-student edit/deactivate form in the dashboard (linked sign-in account stays in sync).
 - Password reset for other users is done locally with `bootstrap_admin.py`; there is no dashboard password-reset endpoint.
 
 ---
