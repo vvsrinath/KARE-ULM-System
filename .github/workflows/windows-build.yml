@@ -37,6 +37,21 @@ jobs:
           }
           Write-Host "Parsed $($files.Count) PowerShell scripts OK"
 
+      - name: Kiosk plan smoke test (no changes made)
+        shell: powershell
+        run: |
+          Import-Module .\deployment\windows\kiosk\KARE-ULM-Kiosk.psm1 -Force
+          $edu = Get-KAREULMKioskPlan -EditionCaption 'Windows 11 Education'
+          if ($edu.Mode -ne 'ShellLauncher') { throw "Education mode wrong: $($edu.Mode)" }
+          $proPlan = Get-KAREULMKioskPlan -EditionCaption 'Windows 11 Pro'
+          if ($proPlan.Mode -ne 'AppOnly') { throw "Pro mode wrong: $($proPlan.Mode)" }
+          $homePlan = Get-KAREULMKioskPlan -EditionCaption 'Windows 11 Home'
+          if ($homePlan.Mode -ne 'AppOnly' -or $homePlan.Supported) { throw 'Home must be unsupported app-only' }
+          $policy = Join-Path $env:RUNNER_TEMP 'kare-policy.xml'
+          New-KAREULMAppLockerPolicy -Allowlist @('C:\Apps\MATLAB.exe') -OutputPath $policy | Out-Null
+          if ((Get-Content $policy -Raw) -notmatch 'MATLAB') { throw 'AppLocker policy missing allowlist entry' }
+          Write-Host 'KIOSK PLAN SMOKE OK'
+
       - name: Backend tests
         working-directory: backend
         run: |
@@ -44,6 +59,11 @@ jobs:
           python -m pip install -r requirements.txt
           $env:PYTHONPATH = "."
           python -m pytest -q
+
+      - name: Launcher and kiosk decision-logic tests
+        run: |
+          $env:PYTHONPATH = "backend"
+          python -m pytest deployment/windows/faculty/tests deployment/windows/kiosk/tests -q
 
       - name: Student client tests
         working-directory: student-client

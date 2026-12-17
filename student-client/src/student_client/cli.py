@@ -20,6 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", help="Use a specific configuration file instead of the default")
     parser.add_argument("--reset-config", action="store_true", help="Delete the local configuration and exit")
     parser.add_argument("--check", action="store_true", help="Check the server connection and exit")
+    parser.add_argument("--kiosk", action="store_true", help="Start fullscreen (supervised kiosk launch)")
     return parser
 
 
@@ -67,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
 
         from student_client.app import run_app
 
-        return run_app(target)
+        return run_app(target, kiosk=args.kiosk)
 
     except (ApiError, ConfigError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

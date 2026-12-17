@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication
 from student_client.branding import FULL_NAME, LOGO_PATH, SHORT_NAME
 
 
-def run_app(config_file: Path | None = None) -> int:
+def run_app(config_file: Path | None = None, *, kiosk: bool = False) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName(SHORT_NAME)
     app.setApplicationDisplayName(FULL_NAME)
@@ -20,5 +20,8 @@ def run_app(config_file: Path | None = None) -> int:
     from student_client.ui.main_window import MainWindow
 
     window = MainWindow(config_file)
-    window.show()
+    if kiosk:
+        window.showFullScreen()
+    else:
+        window.show()
     return app.exec()
