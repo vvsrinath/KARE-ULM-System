@@ -493,6 +493,7 @@ No phase is marked complete until implementation, tests, and required platform c
 
 ### Phase 5 — Windows Kiosk Integration
 - Capability detection PowerShell modules, Pro Assigned Access validated path, Education/Enterprise Shell Launcher + AppLocker allowlist, dedicated standard account, rollback/recovery scripts, installer kiosk stage, Windows VM tests/Pester; unsupported edition behavior.
+- **Implemented (2026-12-18) as far as verifiable without Education/Enterprise hardware:** pure edition→mode decision logic (`deployment/windows/kiosk/kiosk_logic.py`, unit-tested) mirrored by the PowerShell module (`KARE-ULM-Kiosk.psm1`: plan, AppLocker XML generation, dedicated standard account, supervised `--kiosk` Startup shortcut, guarded Shell Launcher WMI with explicit opt-in + verify/rollback, `Remove-KAREULMKiosk` rollback); student installer gains an unchecked kiosk task using safe defaults; student client `--kiosk` fullscreen flag. CI on `windows-latest` parses all scripts and smoke-tests plan + AppLocker generation (run #10 success). *Still required:* real-issue verification of Shell Launcher/AppLocker enforcement on Education/Enterprise VMs/lab PCs (see `deployment/windows/kiosk/README.md`).
 
 ### Phase 6 — Timetable, Reports and Exports
 - Regular/custom session generation from timetable, attendance analytics, PDF reports (single student/session/class/subject/date range/semester) with explicit actual vs inferred/missing events, CSV/XLSX exports/imports, branding, tests.
