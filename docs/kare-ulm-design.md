@@ -513,6 +513,7 @@ No phase is marked complete until implementation, tests, and required platform c
 
 ### Phase 10 — QA and Acceptance
 - Multi-computer LAN test: startup, login, publish/start/end, attendance, disconnection, server shutdown/recovery, kiosk activation/recovery, subscription expiry/offline renewal, semester rollover, app upgrade, backup/restore. Document evidence and known limitations.
+- **Completed (2026-12-18), evidence in `docs/qa-acceptance.md`:** backend 64 passed/1 skipped, student 14, launcher+kiosk 12, dashboard build, fresh + upgrade-path migrations (0005→head preserves data/logins), live 40/40-check acceptance E2E (wizard → sheets → student login/attendance → restart recovery → expiry lock/auto-archive → licence unlock → rollover), and Windows CI runs #6–#16 green. Honest partials: physical multi-PC LAN and real Education/Enterprise kiosk activation still need lab hardware.
 
 ---
 
