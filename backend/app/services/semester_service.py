@@ -29,7 +29,7 @@ import json
 import sqlite3
 import uuid
 from calendar import monthrange
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -153,9 +153,45 @@ def ensure_active_cycle(db: Session) -> SemesterCycle:
     return cycle
 
 
+def _clock_guard(db: Session, now: datetime) -> tuple[datetime, bool]:
+    """Persistent clock high-water mark.
+
+    If the faculty PC clock is wound back before the stored high-water
+    mark, expiry checks use the high-water instant and the rollback is
+    audit-logged once per watermark. Returns (effective_now, rollback).
+    """
+    stored = settings_service.get_setting(db, "clock_high_water_mark")
+    high_water = parse_datetime(stored) if isinstance(stored, str) else None
+    if high_water is not None and high_water > now + timedelta(seconds=60):
+        flagged_for = settings_service.get_setting(db, "clock_rollback_flagged_for")
+        if flagged_for != high_water.isoformat():
+            db.add(
+                AuditLog(
+                    actor_id=None,
+                    action="clock_rollback_detected",
+                    entity_type="system_clock",
+                    entity_id=None,
+                    details=f"system_now={now.isoformat()};high_water={high_water.isoformat()}",
+                )
+            )
+            settings_service.set_setting(db, "clock_rollback_flagged_for", high_water.isoformat())
+        return high_water, True
+    if high_water is None or (now - high_water).total_seconds() > 60:
+        settings_service.set_setting(db, "clock_high_water_mark", now.isoformat())
+    return now, False
+
+
 def evaluate(db: Session, *, now: datetime | None = None) -> dict:
-    """Return effective status, locking the cycle when expired."""
-    now = as_utc(now) if now is not None else utcnow()
+    """Return effective status, locking the cycle when expired.
+
+    A valid signed licence (including grace days) extends operation
+    past the semester-build expiry; the stored cycle still locks and
+    auto-archives. Clock rollback uses the persistent high-water mark.
+    """
+    explicit_now = now is not None
+    real_now = as_utc(now) if explicit_now else utcnow()
+    effective_now, rollback = (real_now, False) if explicit_now else _clock_guard(db, real_now)
+    now = effective_now
     cycle = ensure_active_cycle(db)
     if cycle.status == "active" and as_utc(cycle.expires_at) <= now:
         cycle.status = "locked"
@@ -172,16 +208,27 @@ def evaluate(db: Session, *, now: datetime | None = None) -> dict:
         )
         db.commit()
         db.refresh(cycle)
-    return status_dict(cycle, now=now)
+    from app.services import licence_service  # lazy: avoids import cycle
+
+    licence = licence_service.effective_licence(db, now=now)
+    return status_dict(cycle, now=now, licence=licence, clock_rollback=rollback)
 
 
-def status_dict(cycle: SemesterCycle, *, now: datetime | None = None) -> dict:
+def status_dict(
+    cycle: SemesterCycle,
+    *,
+    now: datetime | None = None,
+    licence: dict | None = None,
+    clock_rollback: bool = False,
+) -> dict:
     now = as_utc(now) if now is not None else utcnow()
     started = as_utc(cycle.started_at)
     expires = as_utc(cycle.expires_at)
     total = max((expires - started).total_seconds(), 1.0)
     remaining = (expires - now).total_seconds()
-    locked = cycle.status in {"locked", "archived"} or remaining <= 0
+    cycle_locked = cycle.status in {"locked", "archived"} or remaining <= 0
+    licence_valid = bool(licence and licence.get("valid"))
+    locked = cycle_locked and not licence_valid
     progress = min(100.0, max(0.0, (now - started).total_seconds() / total * 100.0))
     return {
         "cycle_id": cycle.cycle_id,
@@ -197,6 +244,12 @@ def status_dict(cycle: SemesterCycle, *, now: datetime | None = None) -> dict:
         "archive_path": cycle.archive_path,
         "archived_at": as_utc(cycle.archived_at).isoformat() if cycle.archived_at else None,
         "locked_at": as_utc(cycle.locked_at).isoformat() if cycle.locked_at else None,
+        "licence_status": (licence or {}).get("status", "none"),
+        "licence_valid": licence_valid,
+        "licence_id": (licence or {}).get("licence_id"),
+        "licence_expires_at": (licence or {}).get("expires_at"),
+        "licence_grace_days": (licence or {}).get("grace_days", 0),
+        "clock_rollback_detected": clock_rollback,
     }
 
 

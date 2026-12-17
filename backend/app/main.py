@@ -37,6 +37,7 @@ _LOCK_ALLOWED_PREFIXES = (
     "/api/v1/semester/archive-and-reset",
     "/api/backups",
     "/api/v1/admin/sheets",
+    "/api/v1/licence/import",
 )
 _HEARTBEAT_RE = re.compile(r"^/api/client/devices/[^/]+/heartbeat$")
 

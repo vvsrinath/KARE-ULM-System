@@ -3,6 +3,7 @@ import { api } from '../services/api'
 import { PageHeader } from '../components/PageHeader'
 import { ErrorBanner } from '../components/ErrorBanner'
 import { useAuth } from '../context/AuthContext'
+import { formatDateTimeIST } from '../utils/datetime'
 
 type SheetSummary = {
   faculty: {
@@ -42,6 +43,10 @@ export function AdminPage() {
   const [newSemesterNumber, setNewSemesterNumber] = useState('')
   const [semesterBusy, setSemesterBusy] = useState(false)
   const [semesterMessage, setSemesterMessage] = useState('')
+  const [licenceFile, setLicenceFile] = useState<File | null>(null)
+  const [licenceBusy, setLicenceBusy] = useState(false)
+  const [licenceMessage, setLicenceMessage] = useState('')
+  const [licenceStatus, setLicenceStatus] = useState<{ status: string; valid: boolean; expires_at: string | null; public_key_configured: boolean } | null>(null)
 
   const download = async (path: string, filename: string) => {
     setError('')
@@ -141,6 +146,28 @@ export function AdminPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Semester rollover failed')
     } finally { setSemesterBusy(false) }
+  }
+
+  const loadLicenceStatus = async () => {
+    try {
+      setLicenceStatus(await api.get('/api/v1/licence'))
+    } catch {
+      setLicenceStatus(null)
+    }
+  }
+
+  const uploadLicence = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!licenceFile) return
+    setLicenceBusy(true); setError(''); setLicenceMessage('')
+    try {
+      const res = await api.upload<{ status: string; expires_at: string }>('/api/v1/licence/import', licenceFile, 'file')
+      setLicenceMessage(`Licence imported (${res.status}). Valid until ${formatDateTimeIST(res.expires_at)}.`)
+      setLicenceFile(null)
+      await loadLicenceStatus()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Licence import failed')
+    } finally { setLicenceBusy(false) }
   }
 
   const downloadPackage = async () => {
@@ -355,6 +382,31 @@ export function AdminPage() {
           <label className="text-sm"><span className="text-slate-700">End year</span><input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={newEndYear} onChange={(e) => setNewEndYear(e.target.value)} /></label>
           <label className="text-sm"><span className="text-slate-700">New semester number</span><input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={newSemesterNumber} onChange={(e) => setNewSemesterNumber(e.target.value)} /></label>
           <div className="flex items-end"><button disabled={semesterBusy || !packageFile} className="rounded-lg bg-brand-900 px-4 py-2 text-sm text-white disabled:opacity-60">{semesterBusy ? 'Uploading…' : 'Import package'}</button></div>
+        </form>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold text-slate-900">Vendor licence (.ulic)</h3>
+          <button className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" onClick={() => void loadLicenceStatus()}>Refresh licence status</button>
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
+          Import the signed licence file from the vendor to extend this installation without reinstalling.
+          {licenceStatus
+            ? ` Current licence: ${licenceStatus.status}${licenceStatus.expires_at ? `, ends ${formatDateTimeIST(licenceStatus.expires_at)}` : ''}${licenceStatus.public_key_configured ? '' : ' (vendor public key not configured on this server)'}`
+            : ''}
+        </p>
+        {licenceMessage && (
+          <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{licenceMessage}</div>
+        )}
+        <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={uploadLicence}>
+          <label className="block flex-1 text-sm">
+            <span className="text-slate-700">Licence file (.ulic)</span>
+            <input className="mt-1 block w-full text-sm" type="file" accept=".ulic,.json" onChange={(e) => setLicenceFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <button disabled={licenceBusy || !licenceFile} className="rounded-lg bg-brand-900 px-4 py-2 text-sm text-white disabled:opacity-60">
+            {licenceBusy ? 'Importing…' : 'Import licence'}
+          </button>
         </form>
       </div>
 

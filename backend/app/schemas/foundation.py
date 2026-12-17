@@ -24,6 +24,12 @@ class SemesterStatusOut(BaseModel):
     progress_percent: float
     archive_path: str | None = None
     archived_at: str | None = None
+    licence_status: str = "none"
+    licence_valid: bool = False
+    licence_id: str | None = None
+    licence_expires_at: str | None = None
+    licence_grace_days: int = 0
+    clock_rollback_detected: bool = False
 
 
 class SemesterResetRequest(BaseModel):

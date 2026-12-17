@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     archive_dir: str = "./semester_archives"
     auto_archive_on_expiry: bool = True
     dashboard_dir: str = ""
+    # Vendor offline licensing: base64 Ed25519 public key (raw 32 bytes).
+    # Empty = licence import disabled (semester-build expiry still applies).
+    licence_public_key: str = ""
+    licence_grace_days: int = 0
     # When true (packaged lab installs), only one administrator account may
     # exist: the account created during first-time setup.
     single_admin_mode: bool = False

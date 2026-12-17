@@ -3,6 +3,7 @@ from app.models.foundation import (
     ApplicationSetting,
     AuthSession,
     InstallationRecord,
+    LicenceRecord,
     LoginAttempt,
 )
 from app.models.lab import Lab
@@ -41,6 +42,7 @@ __all__ = [
     "ApplicationSetting",
     "AuthSession",
     "InstallationRecord",
+    "LicenceRecord",
     "LoginAttempt",
     "Role",
     "User",

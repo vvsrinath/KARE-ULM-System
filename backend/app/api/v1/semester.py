@@ -32,6 +32,12 @@ def semester_status(db: Session = Depends(get_db)) -> SemesterStatusOut:
         progress_percent=status["progress_percent"],
         archive_path=None,
         archived_at=status["archived_at"],
+        licence_status=status.get("licence_status", "none"),
+        licence_valid=status.get("licence_valid", False),
+        licence_id=status.get("licence_id"),
+        licence_expires_at=status.get("licence_expires_at"),
+        licence_grace_days=status.get("licence_grace_days", 0),
+        clock_rollback_detected=status.get("clock_rollback_detected", False),
     )
 
 

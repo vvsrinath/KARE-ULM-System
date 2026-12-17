@@ -57,3 +57,24 @@ class ApplicationSetting(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
     updated_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class LicenceRecord(Base):
+    __tablename__ = "licence_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    licence_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="issue")  # issue|renew|suspend|revoke
+    installation_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    lab_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", index=True)  # active|superseded|suspended|revoked
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    max_computers: Mapped[int] = mapped_column(default=0, nullable=False)
+    features_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    supersedes_licence_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    signature: Mapped[str] = mapped_column(Text, nullable=False)
+    imported_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

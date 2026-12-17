@@ -17,6 +17,11 @@ venv/
 backups/
 semester_archives/
 
+# Vendor signing material — NEVER commit private keys or issued licences
+vendor-keys/
+*.pem
+*.ulic
+
 # Node
 node_modules/
 dist/

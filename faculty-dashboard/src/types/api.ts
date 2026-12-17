@@ -50,6 +50,12 @@ export type SemesterStatus = {
   progress_percent: number
   archive_path?: string | null
   archived_at?: string | null
+  licence_status?: string
+  licence_valid?: boolean
+  licence_id?: string | null
+  licence_expires_at?: string | null
+  licence_grace_days?: number
+  clock_rollback_detected?: boolean
 }
 
 export type SemesterArchiveInfo = {
