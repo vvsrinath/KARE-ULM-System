@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.time import IST, to_utc
+from app.core.time import IST, format_ist_iso, to_utc
 from app.models.academic import ClassSection, Subject, TimetableEntry
 from app.models.operations import Allocation, AttendanceEvent, PracticalSession, SessionStudent
 from app.models.system import AuditLog
@@ -171,6 +171,7 @@ def generate_from_timetable(
     created: list[int] = []
     skipped = 0
     errors: list[dict] = []
+    clashes: list[dict] = []
 
     current = date_from
     while current <= date_to:
@@ -191,6 +192,7 @@ def generate_from_timetable(
                 if section is not None:
                     title = f"{subject.name} ({section.name})"
                 start_utc = to_utc(start_ist)
+                end_utc = to_utc(end_ist)
                 duplicate = any(
                     as_utc(existing.starts_at) == start_utc
                     and existing.practical_id == entry.practical_id
@@ -200,6 +202,37 @@ def generate_from_timetable(
                 if duplicate:
                     skipped += 1
                     continue
+                # Clash detection: same lab, or same faculty in any lab,
+                # overlapping an existing scheduled/active session.
+                clash = None
+                for existing in (
+                    db.query(PracticalSession)
+                    .filter(PracticalSession.status.in_(["scheduled", "active"]))
+                    .all()
+                ):
+                    if existing.starts_at is None or existing.ends_at is None:
+                        continue
+                    overlaps = as_utc(existing.starts_at) < end_utc and start_utc < as_utc(existing.ends_at)
+                    if not overlaps:
+                        continue
+                    same_lab = existing.lab_id == lab
+                    same_faculty = entry.faculty_user_id is not None and existing.faculty_id == entry.faculty_user_id
+                    if same_lab or same_faculty:
+                        clash = existing
+                        break
+                if clash is not None:
+                    clashes.append(
+                        {
+                            "date": current.isoformat(),
+                            "timetable_id": entry.id,
+                            "conflicting_session_id": clash.id,
+                            "message": (
+                                f"Clash with session #{clash.id} '{clash.title}' "
+                                f"({format_ist_iso(clash.starts_at)} to {format_ist_iso(clash.ends_at)})"
+                            ),
+                        }
+                    )
+                    continue
                 session = PracticalSession(
                     lab_id=lab,
                     practical_id=entry.practical_id,
@@ -208,7 +241,7 @@ def generate_from_timetable(
                     status="scheduled",
                     exam_mode=False,
                     starts_at=start_utc,
-                    ends_at=to_utc(end_ist),
+                    ends_at=end_utc,
                     notes="Generated from timetable",
                 )
                 db.add(session)
@@ -224,7 +257,7 @@ def generate_from_timetable(
         action="sessions_generated_from_timetable",
         entity_type="practical_session",
         entity_id=None,
-        details=f"from={date_from.isoformat()};to={date_to.isoformat()};lab={lab};created={len(created)};skipped={skipped};errors={len(errors)}",
+        details=f"from={date_from.isoformat()};to={date_to.isoformat()};lab={lab};created={len(created)};skipped={skipped};errors={len(errors)};clashes={len(clashes)}",
     )
     db.commit()
-    return {"created": len(created), "skipped": skipped, "errors": errors, "session_ids": created}
+    return {"created": len(created), "skipped": skipped, "errors": errors, "clashes": clashes, "session_ids": created}

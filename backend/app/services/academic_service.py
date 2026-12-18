@@ -20,6 +20,7 @@ from app.models.academic import (
     Subject,
     TimetableEntry,
 )
+from app.core.config import settings
 from app.models.system import AuditLog
 from app.models.user import User
 
@@ -482,6 +483,45 @@ def delete_timetable_entry(db: Session, obj_id: int, *, actor_id: str | None = N
     _audit(db, actor_id=actor_id, action="timetable_deactivated", entity_type="timetable_entry", entity_id=str(obj.id))
     db.commit()
     return {"status": "deactivated", "id": obj_id}
+
+
+def find_timetable_clashes(db: Session, *, lab_id: str | None = None) -> list[dict]:
+    """Pairwise overlaps among active timetable entries.
+
+    One record per clash type per pair: ``lab`` (same lab), ``faculty``
+    (same faculty member) and ``class`` (same class section). Entries
+    with no lab are treated as belonging to the configured lab. Touching
+    slots (one ends exactly when the other starts) do not clash.
+    """
+    entries = db.query(TimetableEntry).filter(TimetableEntry.is_active.is_(True)).order_by(TimetableEntry.id.asc()).all()
+    if lab_id:
+        entries = [e for e in entries if not e.lab_id or e.lab_id == lab_id]
+
+    def effective_lab(entry: TimetableEntry) -> str:
+        return entry.lab_id or settings.lab_id
+
+    clashes: list[dict] = []
+    for i, a in enumerate(entries):
+        for b in entries[i + 1:]:
+            if a.day_of_week != b.day_of_week:
+                continue
+            if not (a.start_time < b.end_time and b.start_time < a.end_time):
+                continue
+            day_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+            base = {
+                "day_of_week": a.day_of_week,
+                "day_name": day_names[a.day_of_week] if 0 <= a.day_of_week <= 6 else str(a.day_of_week),
+                "entry_ids": [a.id, b.id],
+                "time_a": f"{a.start_time}-{a.end_time}",
+                "time_b": f"{b.start_time}-{b.end_time}",
+            }
+            if effective_lab(a) == effective_lab(b):
+                clashes.append({**base, "type": "lab", "message": f"Same lab '{effective_lab(a)}' booked twice on {base['day_name']} ({base['time_a']} vs {base['time_b']})."})
+            if a.faculty_user_id is not None and a.faculty_user_id == b.faculty_user_id:
+                clashes.append({**base, "type": "faculty", "message": f"Same faculty member booked twice on {base['day_name']} ({base['time_a']} vs {base['time_b']})."})
+            if a.class_section_id == b.class_section_id:
+                clashes.append({**base, "type": "class", "message": f"Same class section booked twice on {base['day_name']} ({base['time_a']} vs {base['time_b']})."})
+    return clashes
 
 
 TIMETABLE_REQUIRED_COLUMNS = {

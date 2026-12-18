@@ -190,6 +190,16 @@ router.include_router(
 )
 
 
+@router.get("/timetable/clashes")
+def timetable_clashes(
+    lab_id: str | None = None,
+    db: Session = Depends(get_db),
+    _current_user=Depends(require_roles("admin", "faculty")),
+) -> dict:
+    clashes = academic_service.find_timetable_clashes(db, lab_id=lab_id)
+    return {"clashes": clashes, "count": len(clashes)}
+
+
 @router.post("/timetable/import")
 async def import_timetable(
     file: UploadFile = File(...),

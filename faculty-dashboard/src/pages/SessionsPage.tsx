@@ -29,6 +29,7 @@ export function SessionsPage() {
   const [genTo, setGenTo] = useState('')
   const [genBusy, setGenBusy] = useState(false)
   const [genMessage, setGenMessage] = useState('')
+  const [genClashes, setGenClashes] = useState<string[]>([])
 
   const loadSessions = useCallback(async () => {
     setError('')
@@ -200,9 +201,13 @@ export function SessionsPage() {
               disabled={genBusy || !genFrom || !genTo}
               className="rounded-lg bg-brand-900 px-4 py-2 text-white text-sm disabled:opacity-60"
               onClick={() => {
-                setGenBusy(true); setGenMessage(''); setError('')
-                api.post<{ created: number; skipped: number; errors: unknown[] }>('/api/operations/sessions/generate', { date_from: genFrom, date_to: genTo })
-                  .then((r) => { setGenMessage(`Created ${r.created} session(s), skipped ${r.skipped} duplicate(s).`); return refreshAll() })
+                setGenBusy(true); setGenMessage(''); setGenClashes([]); setError('')
+                api.post<{ created: number; skipped: number; errors: unknown[]; clashes?: { message: string }[] }>('/api/operations/sessions/generate', { date_from: genFrom, date_to: genTo })
+                  .then((r) => {
+                    setGenMessage(`Created ${r.created} session(s), skipped ${r.skipped} duplicate(s)${r.clashes?.length ? `, ${r.clashes.length} clash(es) skipped` : ''}.`)
+                    setGenClashes((r.clashes ?? []).map((c) => c.message))
+                    return refreshAll()
+                  })
                   .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Generation failed'))
                   .finally(() => setGenBusy(false))
               }}
@@ -212,6 +217,12 @@ export function SessionsPage() {
           </div>
         </div>
         {genMessage && <p className="mt-2 text-sm text-emerald-700">{genMessage}</p>}
+        {genClashes.length > 0 && (
+          <ul className="mt-2 list-disc pl-5 text-sm text-amber-800">
+            {genClashes.slice(0, 10).map((m, i) => <li key={i}>{m}</li>)}
+            {genClashes.length > 10 && <li>…and {genClashes.length - 10} more</li>}
+          </ul>
+        )}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4">
