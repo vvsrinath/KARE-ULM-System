@@ -388,12 +388,10 @@ No hardcoded credentials or fixed lab IPs in source.
 - Backups are local SQLite snapshots.
 - **Semester archives:** at the end of a 6-month semester build the finished semester is archived to `ARCHIVE_DIR/semester-<end>-<cycle>-<timestamp>/` (verified `database-backup.db`, `students.csv`, `attendance.csv`, `users.csv` without password hashes, `computers.csv`, `sessions.csv`, `audit_logs.csv`, `devices_and_computers.xlsx`, `manifest.json` with SHA-256 checksums and row counts) **before** the active dashboard resets to a fresh semester. If archiving fails, the reset aborts and the old data stays intact.
 
-### Backup restore (manual, server-stopped)
-1. In **Settings & Backups**, click **Stage Restore** for a backup. This creates `<database name>.restore-pending` next to the live database and validates integrity.
-2. Stop the KARE ULM faculty server completely.
-3. Back up the current live database files (`.db`, `.db-wal`, `.db-shm`) somewhere safe.
-4. Replace the live `.db` file with the `.restore-pending` file (rename it) and remove stale `-wal`/`-shm` files if present.
-5. Restart the server and log in.
+### Backup restore (staged, applied at restart)
+1. In **Settings & Backups**, click **Prepare restore** for a backup. This validates it and stages `<database name>.restore-pending` next to the live database. Live data is not changed yet.
+2. Click **Apply staged restore & restart** (administrator). The server restarts under its supervisor; before serving again the launcher verifies the staged file, moves the current database (`-wal`/`-shm` included) aside as `.pre-restore-<timestamp>` copies, installs the restored database, and starts. Invalid staged files are rejected to `.restore-rejected-<timestamp>` with the live database untouched.
+3. Sign in again and verify your data. Manual stopped-server file replacement (previous procedure) still works as a fallback.
 
 ### Known limitations
 - Approved roadmap items still pending: Ed25519 `.ulic` vendor licence manager (replaced by the adopted new-build-per-semester method), student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports. Semester expiry lock/countdown/auto-archive/reset and always-on PWA auto-start **are** implemented.

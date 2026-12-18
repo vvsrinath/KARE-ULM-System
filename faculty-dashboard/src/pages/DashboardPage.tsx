@@ -26,12 +26,17 @@ export function DashboardPage() {
 
   useEffect(() => {
     if (!user) return
-    api.get<MonitoringOverview>('/api/operations/monitoring/overview')
-      .then(setOverview)
-      .catch((e: unknown) => setOverviewError(e instanceof Error ? e.message : 'Failed to load monitoring overview'))
+    const loadOverview = () => {
+      api.get<MonitoringOverview>('/api/operations/monitoring/overview')
+        .then((o) => { setOverview(o); setOverviewError('') })
+        .catch((e: unknown) => setOverviewError(e instanceof Error ? e.message : 'Failed to load monitoring overview'))
+    }
+    loadOverview()
     api.semesterStatus()
       .then(setSemester)
       .catch(() => setSemester(null))
+    const timer = window.setInterval(loadOverview, 15000)
+    return () => window.clearInterval(timer)
   }, [user])
 
   const cards = [

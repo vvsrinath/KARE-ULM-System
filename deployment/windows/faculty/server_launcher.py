@@ -222,6 +222,48 @@ def server_already_running(host: str, port: int) -> bool:
     return False
 
 
+def apply_pending_restore(live_path: Path) -> bool:
+    """Apply a staged .restore-pending database at server (re)start.
+
+    Safety: the pending file's SQLite integrity is verified first; the
+    current live database (plus -wal/-shm) is moved aside to
+    ``<name>.pre-restore-<timestamp>`` copies before the swap, so the
+    previous state is always recoverable. Invalid pending files are
+    renamed to ``.restore-rejected-<timestamp>`` and ignored.
+    """
+    import shutil as _shutil
+    import sqlite3 as _sqlite3
+    from datetime import datetime as _datetime
+
+    pending = live_path.with_name(live_path.name + ".restore-pending")
+    if not pending.exists():
+        return False
+    try:
+        conn = _sqlite3.connect(str(pending))
+        try:
+            row = conn.execute("PRAGMA integrity_check").fetchone()
+            result = (row[0] if row else "").lower()
+        finally:
+            conn.close()
+        if result != "ok":
+            raise ValueError(f"integrity_check={result}")
+    except Exception as exc:
+        stamp = _datetime.now().strftime("%Y%m%dT%H%M%S")
+        rejected = live_path.with_name(f"{live_path.name}.restore-rejected-{stamp}")
+        _shutil.move(str(pending), str(rejected))
+        print(f"KARE ULM: staged restore rejected ({exc}); moved to {rejected}")
+        return False
+
+    stamp = _datetime.now().strftime("%Y%m%dT%H%M%S")
+    for suffix in ("", "-wal", "-shm"):
+        current = live_path.with_name(live_path.name + suffix)
+        if current.exists():
+            _shutil.move(str(current), str(current) + f".pre-restore-{stamp}")
+    _shutil.move(str(pending), str(live_path))
+    print(f"KARE ULM: staged restore applied; previous database kept as .pre-restore-{stamp} copy.")
+    return True
+
+
 def resolve_https_mode(args) -> tuple[bool, str | None, str | None]:
     """Decide HTTPS from --https / env / DB setting; return (use, cert, key)."""
     use_https = bool(getattr(args, "https", False)) or os.environ.get("KARE_ULM_HTTPS", "").strip().lower() in {"1", "true", "yes"}
@@ -364,6 +406,18 @@ def main(argv: list[str] | None = None) -> int:
     # dashboard (and student PCs) reconnect after a PC restart/crash.
     while True:
         try:
+            # Apply any staged restore BEFORE serving (portal Apply button
+            # triggers a supervised restart, which lands here).
+            try:
+                from app.core.config import settings as _settings
+                from app.services.backup_service import _resolve_sqlite_path as _resolve_db_path
+
+                if apply_pending_restore(_resolve_db_path(_settings.database_url)):
+                    from app.database.session import engine as _engine
+
+                    _engine.dispose()
+            except Exception as exc:  # never block startup on restore errors
+                print(f"KARE ULM: staged restore check failed: {exc}", file=sys.stderr)
             config_kwargs: dict = {"host": host, "port": port, "log_level": "info"}
             if use_https and ssl_certfile and ssl_keyfile:
                 config_kwargs["ssl_certfile"] = ssl_certfile

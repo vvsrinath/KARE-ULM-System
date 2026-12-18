@@ -78,3 +78,57 @@ def test_packaged_app_serves_dashboard_assets_and_api_fallback(tmp_path, monkeyp
         assert client.get("/api/health").status_code == 200
         assert client.get("/api/does-not-exist").status_code == 404
         assert client.get("/ws/not-a-websocket").status_code == 404
+
+
+def _make_db(path, marker):
+    import sqlite3
+
+    conn = sqlite3.connect(str(path))
+    conn.execute("CREATE TABLE marker (value TEXT)")
+    conn.execute("INSERT INTO marker VALUES (?)", (marker,))
+    conn.commit()
+    conn.close()
+
+
+def _read_marker(path):
+    import sqlite3
+
+    conn = sqlite3.connect(str(path))
+    try:
+        return conn.execute("SELECT value FROM marker").fetchone()[0]
+    finally:
+        conn.close()
+
+
+def test_apply_pending_restore_swaps_and_keeps_copy(tmp_path):
+    live = tmp_path / "kare_ulm.db"
+    _make_db(live, "old")
+    (tmp_path / "kare_ulm.db-wal").write_bytes(b"wal")
+    pending = tmp_path / "kare_ulm.db.restore-pending"
+    _make_db(pending, "new")
+
+    assert server_launcher.apply_pending_restore(live) is True
+    assert _read_marker(live) == "new"
+    assert not pending.exists()
+    backups = list(tmp_path.glob("kare_ulm.db.pre-restore-*"))
+    assert backups and _read_marker(backups[0]) == "old"
+    assert list(tmp_path.glob("kare_ulm.db-wal.pre-restore-*"))
+
+
+def test_apply_pending_restore_rejects_invalid_file(tmp_path):
+    live = tmp_path / "kare_ulm.db"
+    _make_db(live, "old")
+    pending = tmp_path / "kare_ulm.db.restore-pending"
+    pending.write_bytes(b"not a database")
+
+    assert server_launcher.apply_pending_restore(live) is False
+    assert _read_marker(live) == "old"
+    assert not pending.exists()
+    assert list(tmp_path.glob("kare_ulm.db.restore-rejected-*"))
+
+
+def test_apply_pending_restore_noop_without_pending(tmp_path):
+    live = tmp_path / "kare_ulm.db"
+    _make_db(live, "old")
+    assert server_launcher.apply_pending_restore(live) is False
+    assert _read_marker(live) == "old"

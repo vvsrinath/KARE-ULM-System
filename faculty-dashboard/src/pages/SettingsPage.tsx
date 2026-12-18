@@ -98,6 +98,21 @@ export function SettingsPage() {
     }
   }
 
+  const applyRestore = async () => {
+    if (!window.confirm('Apply the staged restore now? The faculty server will restart, the restored database will be used, and the current database is kept as a safe copy. You will need to sign in again.')) return
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const res = await api.post<{ message: string }>('/api/v1/admin/apply-restore', {})
+      setMessage(`${res.message} This page will reconnect automatically.`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No staged restore is waiting. Use “Prepare restore” on a backup first.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const download = async (backup: BackupRecord) => {
     setError('')
     try {
@@ -207,9 +222,14 @@ export function SettingsPage() {
               <h3 className="font-semibold text-slate-900">Backups</h3>
               <p className="text-xs text-slate-500">Backups are saved safely on this faculty PC. Download a backup any time. Preparing a restore does not change the live data.</p>
             </div>
-            <button disabled={busy} className="px-4 py-2 rounded-lg bg-brand-900 text-white text-sm disabled:opacity-60" onClick={() => void createBackup()}>
-              {busy ? 'Working...' : 'Create Backup Now'}
-            </button>
+            <div className="flex gap-2">
+              <button disabled={busy} className="px-4 py-2 rounded-lg bg-brand-900 text-white text-sm disabled:opacity-60" onClick={() => void createBackup()}>
+                {busy ? 'Working...' : 'Create Backup Now'}
+              </button>
+              <button disabled={busy} className="px-4 py-2 rounded-lg border border-amber-300 bg-amber-50 text-sm text-amber-900 disabled:opacity-60" onClick={() => void applyRestore()}>
+                Apply staged restore &amp; restart
+              </button>
+            </div>
           </div>
           {loading ? <p className="text-sm text-slate-500">Loading backups...</p> : (
             <DataTable<BackupRecord>
