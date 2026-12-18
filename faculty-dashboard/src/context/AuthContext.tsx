@@ -11,7 +11,7 @@ type AuthState = {
   login: (username: string, password: string, expectedRole?: string) => Promise<Role>
   logout: () => Promise<void>
   discardSession: () => Promise<void>
-  refresh: () => Promise<void>
+  refresh: (silent?: boolean) => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (silent = false) => {
     const t = getToken()
     if (!t) {
       setUser(null)
@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false)
       return
     }
-    setLoading(true)
+    if (!silent) setLoading(true)
     try {
       const me = await api.me()
       setUser(me)
@@ -48,6 +48,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh()
+  }, [refresh])
+
+  // Always-on behaviour: when the faculty PC wakes, the network returns,
+  // or the dashboard becomes visible again, silently re-check the session
+  // (no loading flicker) so an expired/revoked login is handled at once.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && getToken()) void refresh(true)
+    }
+    const onOnline = () => {
+      if (getToken()) void refresh(true)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
+    }
   }, [refresh])
 
   const login = useCallback(async (username: string, password: string, expectedRole?: string): Promise<Role> => {

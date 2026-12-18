@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { Brand } from './components/Brand'
@@ -118,6 +118,63 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
   const location = useLocation()
   const [aboutOpen, setAboutOpen] = useState(false)
   const { status: semesterStatus } = useSemesterStatus()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [installPrompt, setInstallPrompt] = useState<any>(null)
+
+  // Keep the faculty screen awake while the dashboard is open (secure
+  // contexts: localhost / HTTPS). Re-acquired when the tab becomes
+  // visible again; silently skipped where unsupported (plain LAN HTTP).
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let wakeLock: any = null
+    const nav = navigator as unknown as { wakeLock?: { request: (type: string) => Promise<unknown> } }
+    const acquire = async () => {
+      if (!nav.wakeLock || wakeLock || document.visibilityState !== 'visible') return
+      try {
+        wakeLock = await nav.wakeLock.request('screen')
+      } catch {
+        wakeLock = null
+      }
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void acquire()
+    }
+    void acquire()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (wakeLock) {
+        void (wakeLock as { release?: () => Promise<void> }).release?.().catch(() => undefined)
+      }
+    }
+  }, [])
+
+  // PWA install: show an Install button when the browser offers it.
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const onPrompt = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event as never)
+    }
+    const onInstalled = () => setInstallPrompt(null)
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
+  }, [])
+
+  const installApp = async () => {
+    if (!installPrompt) return
+    try {
+      await installPrompt.prompt()
+      await installPrompt.userChoice
+    } catch {
+      // User dismissed or browser declined; the button simply hides.
+    }
+    setInstallPrompt(null)
+  }
 
   if (loading) {
     return <FullPageMessage title="Loading KARE ULM" detail="Checking your local session..." />
@@ -158,7 +215,21 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
-        <div className="shrink-0 border-t border-white/10 pt-4">
+        <div className="shrink-0 space-y-2 border-t border-white/10 pt-4">
+          {!installPrompt && (
+            <p className="px-1 text-[11px] leading-snug text-blue-200/70">
+              Desktop app: browser menu → “Install app” (this page stays ready here on this PC).
+            </p>
+          )}
+          {installPrompt && (
+            <button
+              type="button"
+              className="w-full rounded-lg bg-white px-3 py-2 text-left text-xs font-semibold text-brand-900 hover:bg-blue-50"
+              onClick={() => void installApp()}
+            >
+              Install KARE ULM app
+            </button>
+          )}
           <button
             type="button"
             className="w-full rounded-lg border border-white/20 px-3 py-2 text-left text-xs text-blue-100 hover:bg-white/10"

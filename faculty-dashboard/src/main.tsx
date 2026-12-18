@@ -16,6 +16,8 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
       .register('/sw.js')
       .then((registration) => {
         void registration.update()
+        // Keep the installed app current even if it stays open for days.
+        window.setInterval(() => void registration.update().catch(() => undefined), 60 * 60 * 1000)
       })
       .catch(() => undefined)
   })
