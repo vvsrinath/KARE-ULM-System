@@ -394,7 +394,7 @@ No hardcoded credentials or fixed lab IPs in source.
 3. Sign in again and verify your data. Manual stopped-server file replacement (previous procedure) still works as a fallback.
 
 ### Known limitations
-- Approved roadmap items still pending: Ed25519 `.ulic` vendor licence manager (replaced by the adopted new-build-per-semester method), student registration-number credential login, Windows kiosk configuration, expanded semester imports/reports. Semester expiry lock/countdown/auto-archive/reset and always-on PWA auto-start **are** implemented.
+- Roadmap items now implemented include the vendor Ed25519 licence manager, student registration-number login, Windows kiosk decision/module layer, expanded reports/imports and semester management. Physical lab checks (multi-PC LAN, Education/Enterprise kiosk activation) remain hardware verifications — see `docs/qa-acceptance.md`.
 - Windows `.exe` installers, auto-start scheduled-task registration and kiosk behavior must be built and tested on Windows with the provided scripts; they are not built or verified as binaries here.
 - Student client examination mode shows the current exam/seat and marks exam attendance (faculty still creates and controls exams from the dashboard).
 - Local HTTPS is optional (Admin → Turn on HTTPS → restart faculty server; packaged launcher serves HTTPS with the generated certificate, fingerprint printed at startup). Student PCs pin the downloaded certificate file in client setup. Default remains plain HTTP on the trusted lab LAN.
