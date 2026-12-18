@@ -1,5 +1,6 @@
 import { CrudPage } from '../components/CrudPage'
 import { StatusBadge } from '../components/StatusBadge'
+import { api } from '../services/api'
 
 const boolCol = (key: string, header: string) => ({ key, header, render: (r: Record<string, unknown>) => <StatusBadge value={r[key] as boolean | string | null | undefined} /> })
 
@@ -84,6 +85,19 @@ export function ClassSectionsPage() {
       { key: 'year_number', header: 'Year' },
       boolCol('is_active', 'Status'),
     ],
+    rowActions: (row, reload) =>
+      row.is_active ? (
+        <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800">Active</span>
+      ) : (
+        <button
+          className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50"
+          onClick={() => {
+            void api.post(`/api/academic/semesters/${String(row.id)}/activate`, {}).then(reload).catch(() => reload())
+          }}
+        >
+          Activate
+        </button>
+      ),
   }} />
 }
 

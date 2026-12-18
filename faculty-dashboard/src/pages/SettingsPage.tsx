@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, listItems } from '../services/api'
+import { api, listItems, setToken } from '../services/api'
 import type { BackupRecord, Health, SemesterArchiveInfo, SemesterStatus } from '../types/api'
 import { PageHeader } from '../components/PageHeader'
 import { ErrorBanner } from '../components/ErrorBanner'
@@ -21,6 +21,11 @@ export function SettingsPage() {
   const [semester, setSemester] = useState<SemesterStatus | null>(null)
   const [archives, setArchives] = useState<SemesterArchiveInfo[]>([])
   const [semesterBusy, setSemesterBusy] = useState(false)
+  const [pwCurrent, setPwCurrent] = useState('')
+  const [pwNew, setPwNew] = useState('')
+  const [pwConfirm, setPwConfirm] = useState('')
+  const [pwShow, setPwShow] = useState(false)
+  const [pwBusy, setPwBusy] = useState(false)
 
   const loadBackups = useCallback(async () => {
     if (!isAdmin) {
@@ -64,6 +69,27 @@ export function SettingsPage() {
       setError(e instanceof Error ? e.message : 'Backup failed')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const changeOwnPassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(''); setMessage('')
+    if (pwNew.length < 8) { setError('New password must be at least 8 characters.'); return }
+    if (pwNew !== pwConfirm) { setError('The two new passwords do not match.'); return }
+    setPwBusy(true)
+    try {
+      const res = await api.post<{ access_token: string }>('/api/v1/auth/change-password', {
+        current_password: pwCurrent,
+        new_password: pwNew,
+      })
+      setToken(res.access_token)
+      setPwCurrent(''); setPwNew(''); setPwConfirm('')
+      setMessage('Your password has been changed. Other signed-in sessions were signed out.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Password change failed')
+    } finally {
+      setPwBusy(false)
     }
   }
 
@@ -164,6 +190,20 @@ export function SettingsPage() {
           </dl>
         </div>
       </div>
+
+      <form onSubmit={changeOwnPassword} className="rounded-xl border border-slate-200 bg-white p-4">
+        <h3 className="font-semibold text-slate-900 mb-1">Change your password</h3>
+        <p className="text-xs text-slate-500 mb-3">For your own account ({user?.username}). Other devices signed in with your account will be signed out.</p>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <label className="text-sm"><span className="text-slate-700">Current password</span><input type={pwShow ? 'text' : 'password'} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} required autoComplete="current-password" /></label>
+          <label className="text-sm"><span className="text-slate-700">New password</span><input type={pwShow ? 'text' : 'password'} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={pwNew} onChange={(e) => setPwNew(e.target.value)} required minLength={8} autoComplete="new-password" /></label>
+          <label className="text-sm"><span className="text-slate-700">Confirm new password</span><input type={pwShow ? 'text' : 'password'} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} required autoComplete="new-password" /></label>
+        </div>
+        <div className="mt-3 flex items-center gap-3">
+          <button disabled={pwBusy} className="rounded-lg bg-brand-900 px-4 py-2 text-sm text-white disabled:opacity-60">{pwBusy ? 'Changing…' : 'Change password'}</button>
+          <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={pwShow} onChange={(e) => setPwShow(e.target.checked)} /> Show passwords</label>
+        </div>
+      </form>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">

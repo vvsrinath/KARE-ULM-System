@@ -44,6 +44,9 @@ export function AdminPage() {
   const [semesterBusy, setSemesterBusy] = useState(false)
   const [semesterMessage, setSemesterMessage] = useState('')
   const [licenceFile, setLicenceFile] = useState<File | null>(null)
+  const [timetableFile, setTimetableFile] = useState<File | null>(null)
+  const [timetableBusy, setTimetableBusy] = useState(false)
+  const [timetableMessage, setTimetableMessage] = useState('')
   const [licenceBusy, setLicenceBusy] = useState(false)
   const [licenceMessage, setLicenceMessage] = useState('')
   const [licenceStatus, setLicenceStatus] = useState<{ status: string; valid: boolean; expires_at: string | null; public_key_configured: boolean } | null>(null)
@@ -237,6 +240,19 @@ export function AdminPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Package upload failed')
     } finally { setSemesterBusy(false) }
+  }
+
+  const uploadTimetable = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!timetableFile) return
+    setTimetableBusy(true); setError(''); setTimetableMessage('')
+    try {
+      const res = await api.upload<{ created: number; updated: number; errors: unknown[] }>('/api/academic/timetable/import', timetableFile, 'file')
+      setTimetableMessage(`Timetable imported. Added: ${res.created} · Updated: ${res.updated} · Rows with problems: ${res.errors.length}.`)
+      setTimetableFile(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Timetable import failed')
+    } finally { setTimetableBusy(false) }
   }
 
   if (!isAdmin) {
@@ -473,6 +489,28 @@ export function AdminPage() {
         <p className="mt-2 text-xs text-slate-500">
           Copy the downloaded certificate to student PCs and select it in the student client setup (“Certificate file”) when using HTTPS. On this PC, accept the certificate once in the browser after restarting.
         </p>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <h3 className="font-semibold text-slate-900 mb-2">Timetable import</h3>
+        <p className="text-sm text-slate-600 mb-3">
+          Upload a timetable CSV/XLSX (columns: day_of_week, start_time, end_time, department_code,
+          year_number, semester_number, section, subject_code, and optional practical_code,
+          faculty_username, lab_id). Departments, classes, subjects and faculty must already exist.
+          Re-uploading the same file updates entries instead of duplicating them.
+        </p>
+        {timetableMessage && (
+          <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{timetableMessage}</div>
+        )}
+        <form className="flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={uploadTimetable}>
+          <label className="block flex-1 text-sm">
+            <span className="text-slate-700">Timetable file (CSV/XLSX)</span>
+            <input className="mt-1 block w-full text-sm" type="file" accept=".csv,.xlsx" onChange={(e) => setTimetableFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <button disabled={timetableBusy || !timetableFile} className="rounded-lg bg-brand-900 px-4 py-2 text-sm text-white disabled:opacity-60">
+            {timetableBusy ? 'Importing…' : 'Import timetable'}
+          </button>
+        </form>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

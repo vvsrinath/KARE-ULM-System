@@ -120,9 +120,24 @@ export function FacultyPage() {
                 String(r.role) === 'admin' ? (
                   <span className="text-xs text-slate-500">Administrator account</span>
                 ) : (
-                  <button className="px-2 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50" onClick={() => void updateUser(r.id, { is_active: !r.is_active })}>
-                    {r.is_active ? 'Deactivate' : 'Activate'}
-                  </button>
+                  <div className="flex gap-2">
+                    <button className="px-2 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50" onClick={() => void updateUser(r.id, { is_active: !r.is_active })}>
+                      {r.is_active ? 'Deactivate' : 'Activate'}
+                    </button>
+                    <button
+                      className="px-2 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50"
+                      onClick={() => {
+                        const pw = window.prompt(`New password for ${String(r.username)} (8+ characters):`)
+                        if (!pw) return
+                        if (pw.length < 8) { setError('Password must be at least 8 characters.'); return }
+                        const again = window.prompt('Enter the new password again to confirm:')
+                        if (again !== pw) { setError('Passwords do not match.'); return }
+                        void updateUser(r.id, { password: pw })
+                      }}
+                    >
+                      Set password
+                    </button>
+                  </div>
                 )
               ) },
             ]}

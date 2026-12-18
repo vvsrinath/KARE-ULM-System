@@ -15,6 +15,7 @@ type CrudConfig = {
   fields: FieldDef[]
   columns: Column<Record<string, unknown>>[]
   idKey?: string
+  rowActions?: (row: Record<string, unknown>, reload: () => void) => React.ReactNode
 }
 
 function initialForm(fields: FieldDef[]): Record<string, unknown> {
@@ -116,6 +117,7 @@ export function CrudPage({ config }: { config: CrudConfig }) {
       header: 'Actions',
       render: (row) => (
         <div className="flex gap-2">
+          {config.rowActions?.(row, () => void load())}
           <button className="px-2 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50" onClick={() => startEdit(row)}>Edit</button>
           <ConfirmButton
             message="Deactivate this record? Historical data is retained."
@@ -125,7 +127,7 @@ export function CrudPage({ config }: { config: CrudConfig }) {
         </div>
       ),
     },
-  ], [config.columns, editingId])
+  ], [config.columns, config.rowActions, editingId])
 
   return (
     <div className="space-y-4">
@@ -148,7 +150,6 @@ export function CrudPage({ config }: { config: CrudConfig }) {
             )}
           </div>
         </form>
-        <p className="mt-2 text-xs text-slate-500">Uses real backend API: <code>{config.resource}</code></p>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4">

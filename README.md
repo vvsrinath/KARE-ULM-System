@@ -62,7 +62,7 @@ The repository contains the earlier working KARE ULM laboratory modules plus **P
 - The packaged faculty server runs HTTP on the lab LAN by default; optional local HTTPS (self-signed certificate generated on the faculty PC) can be enabled from the Admin page — see below.
 - Backup restore is intentionally staged as `<database>.restore-pending`; it never overwrites the live database while the server is running. Applying it is a manual, server-stopped step.
 - Student records are managed by CSV/XLSX import, the admin sheet upload, and a per-student edit/deactivate form in the dashboard (linked sign-in account stays in sync).
-- Password reset for other users is done locally with `bootstrap_admin.py`; there is no dashboard password-reset endpoint.
+- Passwords can be changed by their owner in Settings or reset by the administrator from Faculty & Users (“Set password”) or the admin sheet upload; `bootstrap_admin.py` remains the local recovery path if the sole administrator password is lost.
 
 ---
 

@@ -234,3 +234,22 @@ def logout(db: Session, *, token: str, user: User) -> dict[str, str]:
     )
     db.commit()
     return {"message": "Signed out"}
+
+
+def change_own_password(db: Session, *, user: User, current_password: str, new_password: str) -> LoginResponse:
+    """Change the signed-in user's own password; rotates their session."""
+    from app.security.auth import verify_password
+
+    if not verify_password(current_password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect")
+    if get_role_name(db, user.role_id) == "student" and new_password.strip() == user.username:
+        raise HTTPException(status_code=400, detail="New password must be different from your registration number.")
+    user.password_hash = hash_password(new_password)
+    user.must_change_password = False
+    db.add(user)
+    revoke_user_sessions(db, user.user_id)
+    token = create_user_session(db, user)
+    _audit(db, actor_id=user.user_id, action="password_changed", entity_id=user.user_id, details="self-service password change")
+    db.commit()
+    role_name = get_role_name(db, user.role_id) or "unknown"
+    return LoginResponse(access_token=token, token_type="bearer", user=_user_to_out(db, user), role=role_name)

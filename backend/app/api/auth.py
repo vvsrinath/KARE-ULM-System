@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.schemas.auth import LoginRequest, LoginResponse, UserCreate, UserOut, UserUpdate, UsersListResponse
+from app.schemas.auth import ChangePasswordRequest, LoginRequest, LoginResponse, UserCreate, UserOut, UserUpdate, UsersListResponse
 from app.security.auth import get_current_user, oauth2_scheme, require_roles
 from app.services import auth_service
 
@@ -40,6 +40,20 @@ def logout(
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     return auth_service.logout(db, token=token, user=current_user)
+
+
+@router.post("/change-password", response_model=LoginResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+) -> LoginResponse:
+    return auth_service.change_own_password(
+        db,
+        user=current_user,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
+    )
 
 
 @router.get("/me", response_model=UserOut)
