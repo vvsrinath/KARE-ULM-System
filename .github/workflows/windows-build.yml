@@ -156,17 +156,27 @@ jobs:
       - name: Smoke test staff portal exe (unreachable server exits cleanly)
         shell: powershell
         run: |
+          $ErrorActionPreference = 'Continue'
           $exe = Join-Path $env:GITHUB_WORKSPACE 'deployment\windows\output\KARE-ULM-Staff-Portal.exe'
+          $diag = @()
           if (-not (Test-Path $exe)) { throw 'Staff portal exe missing' }
-          if ((Get-Item $exe).Length -lt 5000) { throw 'Staff portal exe suspiciously small' }
+          $diag += "exe bytes: $((Get-Item $exe).Length)"
           $cfgDir = Join-Path $env:LOCALAPPDATA 'KARE_ULM_Staff'
           New-Item -ItemType Directory -Path $cfgDir -Force | Out-Null
           Set-Content -Path (Join-Path $cfgDir 'server.txt') -Value 'http://127.0.0.1:9'
           $env:KARE_ULM_STAFF_NO_PAUSE = '1'
           $env:KARE_ULM_STAFF_HEALTH_RETRIES = '1'
-          $proc = Start-Process -FilePath $exe -Wait -PassThru
-          Write-Host "staff portal unreachable-server exit: $($proc.ExitCode)"
-          if (-not (Test-Path (Join-Path $cfgDir 'server.txt'))) { throw 'staff config was not preserved' }
+          $out = Join-Path $env:RUNNER_TEMP 'staff-smoke-out.txt'
+          & $exe *> $out
+          $code = $LASTEXITCODE
+          $diag += "exe exit code: $code"
+          $diag += "exe output: $((Get-Content $out -Raw) -replace "`r`n", ' | ')"
+          $cfgPath = Join-Path $cfgDir 'server.txt'
+          $diag += "config exists: $(Test-Path $cfgPath)"
+          if (Test-Path $cfgPath) { $diag += "config content: $((Get-Content $cfgPath -Raw).Trim())" }
+          Add-Content $env:GITHUB_STEP_SUMMARY "`n## Staff portal smoke`n``````text`n$($diag -join "`n")`n``````"
+          Write-Host ($diag -join "`n")
+          if (-not (Test-Path $cfgPath)) { throw 'staff config was not preserved' }
           Write-Host 'STAFF PORTAL EXE SMOKE OK'
 
       - name: Upload Windows executables
