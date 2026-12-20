@@ -14,7 +14,7 @@
 #>
 param(
     [string]$ExePath = "",
-    [string]$Username = "admin",
+    [string]$Username = "srinath",
     [string]$FullName = "Srinath V V"
 )
 $ErrorActionPreference = "Stop"

@@ -33,7 +33,7 @@ export function LoginPage() {
   const location = useLocation()
   const [setupNeeded, setSetupNeeded] = useState<boolean | null>(null)
   const [setupFullName, setSetupFullName] = useState('Srinath V V')
-  const [setupUsername, setSetupUsername] = useState('admin')
+  const [setupUsername, setSetupUsername] = useState('srinath')
   const [setupPassword, setSetupPassword] = useState('')
   const [setupConfirm, setSetupConfirm] = useState('')
   const [setupShowPassword, setSetupShowPassword] = useState(false)
@@ -51,7 +51,7 @@ export function LoginPage() {
   }, [])
   // Administrator is the default choice on this device.
   const [roleChoice, setRoleChoice] = useState<LoginRole>('admin')
-  const [username, setUsername] = useState('admin')
+  const [username, setUsername] = useState('srinath')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -66,8 +66,8 @@ export function LoginPage() {
     setRoleChoice(role)
     setError('')
     if (role === 'admin') {
-      setUsername('admin')
-    } else if (username === 'admin') {
+      setUsername('srinath')
+    } else if (username === 'srinath') {
       setUsername('')
     }
   }
