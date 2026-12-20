@@ -53,7 +53,11 @@ $ErrorActionPreference = 'Continue'
     --distpath "$DistDir" `
     --icon "$IconPath" `
     --add-data "$LogoPath;student_client/ui/assets" `
-    --collect-all PySide6 `
+    --exclude-module PySide6.QtWebEngine `
+    --exclude-module PySide6.QtWebEngineCore `
+    --exclude-module PySide6.QtPdf `
+    --exclude-module PySide6.QtQml `
+    --exclude-module PySide6.QtQuick `
     --paths "$SrcDir" `
     "$Main"
 $PyInstallerExit = $LASTEXITCODE

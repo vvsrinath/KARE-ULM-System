@@ -75,9 +75,12 @@ jobs:
       - name: Collect all EXEs into one folder
         shell: pwsh
         run: |
+          # Only final deliverables: the two Setup installers (each already
+          # contains its app exe) + the staff portal launcher. Copying the
+          # raw PyInstaller exes as well would duplicate ~250 MB.
           New-Item -ItemType Directory -Force -Path "release-exes"
-          Copy-Item "deployment\windows\output\*.exe" "release-exes\" -ErrorAction SilentlyContinue
-          Copy-Item "student-client\dist\*.exe" "release-exes\" -ErrorAction SilentlyContinue
+          Copy-Item "deployment\windows\output\*-Setup.exe" "release-exes\" -ErrorAction SilentlyContinue
+          Copy-Item "deployment\windows\output\KARE-ULM-Staff-Portal.exe" "release-exes\" -ErrorAction SilentlyContinue
           Get-ChildItem "release-exes\*.exe" | Select-Object Name, Length
 
       - name: Upload Ready-to-Use Lab EXEs
