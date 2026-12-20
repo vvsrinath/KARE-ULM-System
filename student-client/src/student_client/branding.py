@@ -5,6 +5,8 @@ FORMER_INSTITUTION_NAME = "formerly Kalasalingam University (KLU)"
 SYSTEM_NAME = "University Lab Monitoring and Management System (ULM)"
 SHORT_NAME = "KARE ULM"
 FULL_NAME = f"{INSTITUTION_NAME}, {FORMER_INSTITUTION_NAME} - {SYSTEM_NAME}"
+OWNER = "Srinath Vatchavari Venkateshan"
+COPYRIGHT_YEAR = 2026
 LOGO_PATH = Path(__file__).resolve().parent / "ui" / "assets" / "kare-logo.png"
 
 

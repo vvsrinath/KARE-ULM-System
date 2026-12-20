@@ -12,6 +12,7 @@ except ZoneInfoNotFoundError:  # Windows without the tzdata package
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
+    QDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -21,6 +22,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
@@ -28,10 +30,12 @@ from PySide6.QtWidgets import (
 from student_client import __version__
 from student_client.api_client import ApiError, ClientApi
 from student_client.branding import (
+    COPYRIGHT_YEAR,
     FORMER_INSTITUTION_NAME,
     FULL_NAME,
     INSTITUTION_NAME,
     LOGO_PATH,
+    OWNER,
     SHORT_NAME,
     SYSTEM_NAME,
     window_title,
@@ -45,6 +49,77 @@ from student_client.config import (
 )
 from student_client.device_identity import os_info
 from student_client.ui.setup_dialog import SetupDialog
+
+
+def build_about_html() -> str:
+    return f"""
+    <h3 style="margin-top:0;">About {SHORT_NAME}</h3>
+    <p><b>{SHORT_NAME}</b> — University Lab Monitoring and Management System (student client)<br>
+    Version {__version__}</p>
+    <p>{FULL_NAME}</p>
+    <p>Offline, LAN-only laboratory client. It connects only to your Main Faculty PC
+    on the lab network — no internet or cloud service is used.</p>
+    <hr>
+    <p><b>Copyright \u00a9 {COPYRIGHT_YEAR} {OWNER}. All rights reserved.</b></p>
+    <p>KARE ULM software, source code, interface design and documentation are owned
+    exclusively by {OWNER}.</p>
+    """
+
+
+def build_privacy_html() -> str:
+    return f"""
+    <h3 style="margin-top:0;">Privacy Policy — {SHORT_NAME} Student Client</h3>
+    <p>Last updated: December 2026. This policy explains, in plain language, what this
+    app collects and where it goes. The app is built for a closed laboratory LAN:
+    <b>there is no internet connection, no cloud service, no advertising and no
+    tracking/analytics in this software.</b></p>
+    <h4>1. What this app collects</h4>
+    <ul>
+      <li><b>This PC's identity:</b> a random device ID created on first run, plus the
+      computer name, operating-system info and app version shown during enrolment.</li>
+      <li><b>Connection heartbeats:</b> the time this PC last checked in, so faculty can
+      see which lab PCs are online.</li>
+      <li><b>Your sign-in:</b> your registration number and password, sent only to the
+      Main Faculty PC to sign you in. The faculty server stores your password as a
+      one-way hash; this app never stores your password in readable form.</li>
+      <li><b>Lab activity you create:</b> the practical sessions, allocated PC,
+      attendance and examination attendance you mark, with date/time (IST).</li>
+    </ul>
+    <h4>2. Where the data goes</h4>
+    <p>Only to the <b>Main Faculty PC server on your laboratory LAN</b> (the address in
+    <i>Change server</i> settings) and stored in that PC's local database. Nothing is
+    sent to the internet, to KARE central systems, or to any third party, and nothing
+    is sold or shared for advertising.</p>
+    <h4>3. What stays on this PC</h4>
+    <p>A small settings file in your user profile (server address, device ID, your
+    signed-in session token and registration number) so the app can reconnect
+    automatically. No location, browsing, contacts, files or camera/microphone data
+    is accessed or collected by this app.</p>
+    <h4>4. What faculty can see</h4>
+    <p>Faculty and the administrator can see device enrolment/approval status, online
+    times, your sign-in registration number, class enrolments, and your recorded
+    attendance/examination attendance. At semester end these records are archived
+    on the faculty PC (they are not published online).</p>
+    <h4>5. Your choices</h4>
+    <p>Use this app only on lab PCs for lab work. Ask your faculty to deactivate or
+    remove this PC's enrolment if you leave the lab. Questions about this policy or
+    your records: see <b>Contact</b> in this app.</p>
+    <hr>
+    <p>Software owner and support contact: <b>{OWNER}</b>.</p>
+    """
+
+
+def build_contact_html() -> str:
+    return f"""
+    <h3 style="margin-top:0;">Contact — {SHORT_NAME} Support</h3>
+    <p><b>{OWNER}</b></p>
+    <p>KARE ULM product support: updates, maintenance, semester renewal and
+    licence questions for your laboratory.</p>
+    <p>Please use the support email or phone number supplied with your laboratory
+    installation. No contact details are embedded in the software itself.</p>
+    <p>For day-to-day lab help (sign-in, attendance, PC faults), please ask your
+    lab faculty first — they can see this PC's connection status on the dashboard.</p>
+    """
 
 
 class MainWindow(QMainWindow):
@@ -177,9 +252,18 @@ class MainWindow(QMainWindow):
         setup_button.clicked.connect(self.open_setup)
         folder_button = QPushButton("Open config folder")
         folder_button.clicked.connect(self.open_config_folder)
+        about_button = QPushButton("About")
+        about_button.clicked.connect(self._show_about)
+        privacy_button = QPushButton("Privacy Policy")
+        privacy_button.clicked.connect(self._show_privacy)
+        contact_button = QPushButton("Contact")
+        contact_button.clicked.connect(self._show_contact)
         actions.addWidget(refresh_button)
         actions.addWidget(setup_button)
         actions.addWidget(folder_button)
+        actions.addWidget(about_button)
+        actions.addWidget(privacy_button)
+        actions.addWidget(contact_button)
         actions.addStretch(1)
         root.addLayout(actions)
 
@@ -200,6 +284,38 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Ready")
         self._set_connection("Not checked", False)
         self._render_student()
+
+    def _build_info_dialog(self, title: str, html: str, *, show_logo: bool = False) -> QDialog:
+        dialog = QDialog(self)
+        dialog.setWindowTitle(title)
+        dialog.setMinimumSize(540, 440)
+        layout = QVBoxLayout(dialog)
+        if show_logo and LOGO_PATH.exists():
+            logo = QLabel()
+            pixmap = QPixmap(str(LOGO_PATH))
+            logo.setPixmap(pixmap.scaled(280, 90, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            logo.setAlignment(Qt.AlignCenter)
+            layout.addWidget(logo)
+        browser = QTextBrowser()
+        browser.setOpenExternalLinks(False)
+        browser.setHtml(html)
+        layout.addWidget(browser, 1)
+        close_button = QPushButton("Close")
+        close_button.clicked.connect(dialog.accept)
+        button_row = QHBoxLayout()
+        button_row.addStretch(1)
+        button_row.addWidget(close_button)
+        layout.addLayout(button_row)
+        return dialog
+
+    def _show_about(self) -> None:
+        self._build_info_dialog(f"About {SHORT_NAME}", build_about_html(), show_logo=True).exec()
+
+    def _show_privacy(self) -> None:
+        self._build_info_dialog(f"Privacy Policy — {SHORT_NAME}", build_privacy_html()).exec()
+
+    def _show_contact(self) -> None:
+        self._build_info_dialog(f"Contact — {SHORT_NAME}", build_contact_html()).exec()
 
     def _toggle_password_visibility(self) -> None:
         if self.student_password_edit.echoMode() == QLineEdit.Password:

@@ -16,6 +16,7 @@ venv/
 *.restore-pending
 backups/
 semester_archives/
+kare-ulm-server.log
 
 # Vendor signing material — NEVER commit private keys or issued licences
 vendor-keys/

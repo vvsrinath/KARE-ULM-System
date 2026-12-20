@@ -12,7 +12,9 @@ PORT="${KARE_ULM_PORT:-8000}"
 if curl -fsS "http://127.0.0.1:${PORT}/api/v1/health" >/dev/null 2>&1; then
   echo "KARE ULM is already running."
 else
-  if [ -x "${BACKEND_DIR}/.venv/bin/python" ]; then
+  # Prefer a working .venv; fall back to system python + vendored .deps
+  # (a stale/incomplete .venv without uvicorn must not be selected).
+  if [ -x "${BACKEND_DIR}/.venv/bin/python" ] && "${BACKEND_DIR}/.venv/bin/python" -c "import uvicorn" >/dev/null 2>&1; then
     PYTHON="${BACKEND_DIR}/.venv/bin/python"; EXPORT_PATH=""
   else
     PYTHON="$(command -v python3)"; EXPORT_PATH="${BACKEND_DIR}/.deps"
@@ -27,4 +29,4 @@ fi
 
 curl -fsS "http://127.0.0.1:${PORT}/api/v1/health" >/dev/null
 echo "KARE ULM dashboard: http://127.0.0.1:${PORT}/  (install it as a PWA app from the browser)"
-command -v xdg-open >/dev/null 2>&1 && xdg-open "http://127.0.0.1:${PORT}/" >/dev/null 2>&1 || true
+command -v xdg-open >/dev/null 2>&1 && (timeout 5 xdg-open "http://127.0.0.1:${PORT}/" >/dev/null 2>&1 &) || true
