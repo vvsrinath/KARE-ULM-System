@@ -178,6 +178,8 @@ jobs:
           Write-Host ($diag -join "`n")
           if (-not (Test-Path $cfgPath)) { throw 'staff config was not preserved' }
           Write-Host 'STAFF PORTAL EXE SMOKE OK'
+          # The launcher's expected exit-2 (unreachable) must not fail the step.
+          exit 0
 
       - name: Upload Windows executables
         if: always()
