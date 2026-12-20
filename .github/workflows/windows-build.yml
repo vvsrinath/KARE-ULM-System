@@ -151,6 +151,12 @@ jobs:
           $tail = (Get-Content $log -Tail 60) -join "`n"
           Add-Content $env:GITHUB_STEP_SUMMARY "`n## Staff portal build (last lines)`n``````text`n$tail`n``````"
           Write-Host "staff build exit code: $code"
+          $builtExe = Join-Path $env:GITHUB_WORKSPACE 'deployment\windows\output\KARE-ULM-Staff-Portal.exe'
+          Add-Content $env:GITHUB_STEP_SUMMARY "`nbuild-step exe exists: $(Test-Path $builtExe)"
+          if (Test-Path $builtExe) {
+            Copy-Item $builtExe (Join-Path $env:RUNNER_TEMP 'KARE-ULM-Staff-Portal.exe') -Force
+          }
+          Get-ChildItem (Join-Path $env:GITHUB_WORKSPACE 'deployment\windows\output') | ForEach-Object { Write-Host "output: $($_.Name) $($_.Length) bytes" }
           exit $code
 
       - name: Smoke test staff portal exe (unreachable server exits cleanly)
@@ -165,6 +171,14 @@ jobs:
             $exe = Join-Path $env:GITHUB_WORKSPACE 'deployment\windows\output\KARE-ULM-Staff-Portal.exe'
             Add-Diag "exe path: $exe"
             Add-Diag "exe exists: $(Test-Path $exe)"
+            if (-not (Test-Path $exe)) {
+              $backupExe = Join-Path $env:RUNNER_TEMP 'KARE-ULM-Staff-Portal.exe'
+              Add-Diag "backup exists: $(Test-Path $backupExe)"
+              if (Test-Path $backupExe) {
+                Copy-Item $backupExe $exe -Force
+                Add-Diag "restored exe from backup; exists now: $(Test-Path $exe)"
+              }
+            }
             if (-not (Test-Path $exe)) { throw 'Staff portal exe missing' }
             Add-Diag "exe bytes: $((Get-Item $exe).Length)"
             $cfgDir = Join-Path $env:LOCALAPPDATA 'KARE_ULM_Staff'
