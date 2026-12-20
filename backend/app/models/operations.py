@@ -15,6 +15,7 @@ class Computer(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     hostname: Mapped[str | None] = mapped_column(String(255), nullable=True)
     ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    mac_address: Mapped[str | None] = mapped_column(String(17), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="available", index=True)
     specs: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

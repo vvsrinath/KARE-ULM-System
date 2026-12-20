@@ -47,3 +47,20 @@ async def upload_sheet(
         actor_id=current_user.user_id,
         deactivate_missing=deactivate_missing,
     )
+
+
+@router.get("/computers-template.xlsx")
+def computers_template(_current_user=Depends(require_roles("admin"))):
+    return _download(admin_sheets_service.computers_template(), "kare-ulm-computers-sheet.xlsx")
+
+
+@router.post("/computers")
+async def upload_computers(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user=Depends(require_roles("admin")),
+) -> dict:
+    """Bulk computer import (manual/IP/MAC sheet, also via combined upload)."""
+    return await admin_sheets_service.upload_computers(
+        db, file, actor_id=current_user.user_id
+    )

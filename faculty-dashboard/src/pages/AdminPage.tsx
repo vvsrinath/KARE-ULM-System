@@ -45,6 +45,12 @@ export function AdminPage() {
   const [semesterMessage, setSemesterMessage] = useState('')
   const [licenceFile, setLicenceFile] = useState<File | null>(null)
   const [timetableFile, setTimetableFile] = useState<File | null>(null)
+  const [computerName, setComputerName] = useState('')
+  const [computerMac, setComputerMac] = useState('')
+  const [computerIp, setComputerIp] = useState('')
+  const [computerBusy, setComputerBusy] = useState(false)
+  const [computerMessage, setComputerMessage] = useState('')
+  const [bulkComputerFile, setBulkComputerFile] = useState<File | null>(null)
   const [timetableBusy, setTimetableBusy] = useState(false)
   const [timetableMessage, setTimetableMessage] = useState('')
   const [licenceBusy, setLicenceBusy] = useState(false)
@@ -242,6 +248,34 @@ export function AdminPage() {
     } finally { setSemesterBusy(false) }
   }
 
+  const addComputerManually = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setComputerBusy(true); setError(''); setComputerMessage('')
+    try {
+      const payload: Record<string, unknown> = { name: computerName.trim(), status: 'available' }
+      if (computerMac.trim()) payload.mac_address = computerMac.trim()
+      if (computerIp.trim()) payload.ip_address = computerIp.trim()
+      const created = await api.post<{ name: string; mac_address?: string | null; ip_address?: string | null }>('/api/operations/computers', payload)
+      setComputerMessage(`Computer added: ${created.name}${created.mac_address ? ` (${created.mac_address})` : ''}${created.ip_address ? ` · ${created.ip_address}` : ''}`)
+      setComputerName(''); setComputerMac(''); setComputerIp('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add computer')
+    } finally { setComputerBusy(false) }
+  }
+
+  const uploadComputers = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!bulkComputerFile) return
+    setComputerBusy(true); setError(''); setComputerMessage('')
+    try {
+      const res = await api.upload<{ created: number; updated: number; errors: unknown[] }>('/api/v1/admin/sheets/computers', bulkComputerFile, 'file')
+      setComputerMessage(`Computers imported. Added: ${res.created} · Updated: ${res.updated} · Rows with problems: ${res.errors.length}.`)
+      setBulkComputerFile(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Computer import failed')
+    } finally { setComputerBusy(false) }
+  }
+
   const uploadTimetable = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!timetableFile) return
@@ -411,6 +445,36 @@ export function AdminPage() {
         <p className="mt-2 text-xs text-slate-500">
           “Reset PWA” clears the cached app on this device only and reloads it fresh. “Reset software” archives the semester to its local folder before starting fresh. Restart works on the installed faculty PC (the server restarts itself and this page reconnects).
         </p>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <h3 className="font-semibold text-slate-900 mb-2">Computers — add by IP/MAC, or in bulk</h3>
+        <p className="mb-3 text-sm text-slate-600">
+          Add one computer manually with its IP and/or MAC address, or download the computer sheet,
+          open it in <strong>Google Sheets</strong> (drive.google.com → Upload, or File → Import),
+          fill one computer per row, then download it as Excel (.xlsx) or CSV and upload it here.
+          Existing computers are matched by MAC address, then by name — nothing is duplicated.
+        </p>
+        {computerMessage && (
+          <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{computerMessage}</div>
+        )}
+        <form onSubmit={addComputerManually} className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <label className="text-sm"><span className="text-slate-700">Computer name *</span><input required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={computerName} onChange={(e) => setComputerName(e.target.value)} placeholder="PC-01" /></label>
+          <label className="text-sm"><span className="text-slate-700">MAC address</span><input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={computerMac} onChange={(e) => setComputerMac(e.target.value)} placeholder="AA:BB:CC:DD:EE:FF" /></label>
+          <label className="text-sm"><span className="text-slate-700">IP address</span><input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={computerIp} onChange={(e) => setComputerIp(e.target.value)} placeholder="192.168.1.21" /></label>
+          <div className="flex items-end"><button disabled={computerBusy} className="rounded-lg bg-brand-900 px-4 py-2 text-sm text-white disabled:opacity-60">{computerBusy ? 'Adding…' : 'Add computer'}</button></div>
+        </form>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm" onClick={() => void download('/api/v1/admin/sheets/computers-template.xlsx', 'kare-ulm-computers-sheet.xlsx')}>Download computers sheet</button>
+          <button className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm" onClick={() => void download('/api/v1/admin/sheets/template.xlsx', 'kare-ulm-faculty-students-sheet.xlsx')}>Full sheet incl. computers</button>
+        </div>
+        <form className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={uploadComputers}>
+          <label className="block flex-1 text-sm">
+            <span className="text-slate-700">Filled computers sheet (.xlsx or .csv from Google Sheets)</span>
+            <input className="mt-1 block w-full text-sm" type="file" accept=".xlsx,.csv" onChange={(e) => setBulkComputerFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <button disabled={computerBusy || !bulkComputerFile} className="rounded-lg bg-brand-900 px-4 py-2 text-sm text-white disabled:opacity-60">{computerBusy ? 'Uploading…' : 'Upload computers'}</button>
+        </form>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4">

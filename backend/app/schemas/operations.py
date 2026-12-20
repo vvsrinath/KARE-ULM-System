@@ -1,26 +1,46 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # --- Computers ---
+def _normalize_mac_value(value):
+    from app.services.computer_service import normalize_mac
+
+    return normalize_mac(value)
+
+
+def _validate_ip_value(value):
+    from app.services.computer_service import validate_ip
+
+    return validate_ip(value)
+
+
 class ComputerCreate(BaseModel):
     lab_id: str = Field(default="", max_length=64)
     name: str = Field(min_length=1, max_length=100)
     hostname: str | None = Field(default=None, max_length=255)
     ip_address: str | None = Field(default=None, max_length=64)
+    mac_address: str | None = Field(default=None, max_length=32)
     specs: str | None = None
-    status: str = Field(default="available", max_length=30)
+    status: str = Field(default="available", max_length=30, pattern=r"^(available|offline|maintenance)$")
+
+    _mac = field_validator("mac_address", mode="before")(_normalize_mac_value)
+    _ip = field_validator("ip_address", mode="before")(_validate_ip_value)
 
 
 class ComputerUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     hostname: str | None = Field(default=None, max_length=255)
     ip_address: str | None = Field(default=None, max_length=64)
+    mac_address: str | None = Field(default=None, max_length=32)
     specs: str | None = None
-    status: str | None = Field(default=None, max_length=30)
+    status: str | None = Field(default=None, max_length=30, pattern=r"^(available|offline|maintenance)$")
     is_active: bool | None = None
+
+    _mac = field_validator("mac_address", mode="before")(_normalize_mac_value)
+    _ip = field_validator("ip_address", mode="before")(_validate_ip_value)
 
 
 class ComputerOut(BaseModel):
@@ -29,6 +49,7 @@ class ComputerOut(BaseModel):
     name: str
     hostname: str | None
     ip_address: str | None
+    mac_address: str | None = None
     status: str
     specs: str | None
     is_active: bool

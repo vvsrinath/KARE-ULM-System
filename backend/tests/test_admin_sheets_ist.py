@@ -89,7 +89,7 @@ def test_sheet_templates_download_and_faculty_forbidden(api_client, admin_header
     res = api_client.get("/api/v1/admin/sheets/template.xlsx", headers=admin_headers)
     assert res.status_code == 200, res.text
     wb = load_workbook(io.BytesIO(res.content), read_only=True)
-    assert wb.sheetnames == ["Instructions", "Faculty", "Students"]
+    assert wb.sheetnames == ["Instructions", "Faculty", "Students", "Computers"]
     faculty_headers = [c.value for c in next(wb["Faculty"].iter_rows(min_row=1, max_row=1))]
     assert faculty_headers == ["username", "full_name", "role", "active", "temporary_password"]
     wb.close()

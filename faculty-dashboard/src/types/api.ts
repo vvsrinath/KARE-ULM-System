@@ -96,6 +96,7 @@ export type Computer = {
   name: string
   hostname: string | null
   ip_address: string | null
+  mac_address?: string | null
   status: string
   specs: string | null
   is_active: boolean

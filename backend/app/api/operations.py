@@ -88,11 +88,16 @@ def create_computer(
     lab_id = payload.lab_id.strip() or settings.lab_id
     if db.query(Computer).filter(Computer.lab_id == lab_id, Computer.name == payload.name.strip()).first():
         raise HTTPException(status_code=409, detail="A computer with this name already exists in the lab")
+    if payload.mac_address:
+        clash = db.query(Computer).filter(Computer.lab_id == lab_id, Computer.mac_address == payload.mac_address).first()
+        if clash is not None:
+            raise HTTPException(status_code=409, detail=f"A computer with this MAC address already exists in the lab ({clash.name})")
     computer = Computer(
         lab_id=lab_id,
         name=payload.name.strip(),
         hostname=payload.hostname,
         ip_address=payload.ip_address,
+        mac_address=payload.mac_address,
         status=payload.status or "available",
         specs=payload.specs,
         is_active=True,
@@ -116,6 +121,18 @@ def update_computer(
     if computer is None:
         raise HTTPException(status_code=404, detail="Computer not found")
     data = payload.model_dump(exclude_unset=True)
+    if data.get("mac_address"):
+        clash = (
+            db.query(Computer)
+            .filter(
+                Computer.lab_id == computer.lab_id,
+                Computer.mac_address == data["mac_address"],
+                Computer.id != computer.id,
+            )
+            .first()
+        )
+        if clash is not None:
+            raise HTTPException(status_code=409, detail=f"A computer with this MAC address already exists in the lab ({clash.name})")
     for key, value in data.items():
         setattr(computer, key, value)
     db.add(computer)

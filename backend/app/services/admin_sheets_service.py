@@ -35,6 +35,7 @@ from app.security.auth import get_role_name, hash_password, revoke_user_sessions
 from app.services import auth_service, student_service
 
 FACULTY_HEADERS = ["username", "full_name", "role", "active", "temporary_password"]
+COMPUTER_HEADERS = ["name", "mac_address", "ip_address", "hostname", "status", "lab_id", "specs"]
 STUDENT_HEADERS = [
     "register_no",
     "full_name",
@@ -78,6 +79,13 @@ def _fill_students(ws, *, example: bool = True):
     return ws
 
 
+def _fill_computers(ws, *, example: bool = True):
+    _style_sheet(ws, COMPUTER_HEADERS, [16, 20, 16, 18, 13, 12, 24])
+    if example:
+        ws.append(["PC-01", "AA:BB:CC:DD:EE:01", "192.168.1.21", "LAB-PC-01", "available", "lab-01", ""])
+    return ws
+
+
 def _fill_instructions(ws):
     lines = [
         ("KARE ULM - Faculty & Student sheet", True),
@@ -89,7 +97,8 @@ def _fill_instructions(ws):
         ("Faculty sheet columns: username, full_name, role (faculty), active (yes/no), temporary_password (only for NEW faculty; leave blank to generate one).", False),
         ("Students sheet columns: register_no, full_name, email, department_code, year_number, semester_number, section.", False),
         ("Department codes and sections must already exist in the dashboard (Departments / Classes & Sections).", False),
-        ("Delete the EXAMPLE rows before uploading, or they will be imported as real people.", False),
+        ("Computers sheet columns: name, mac_address, ip_address, hostname, status (available/offline/maintenance), lab_id, specs. One computer per row; MAC like AA:BB:CC:DD:EE:FF.", False),
+        ("Delete the EXAMPLE rows before uploading, or they will be imported as real people/computers.", False),
     ]
     for text, bold in lines:
         ws.append([text])
@@ -107,12 +116,16 @@ def _workbook_bytes(kind: str) -> bytes:
         _fill_instructions(default_ws)
         _fill_faculty(wb.create_sheet("Faculty"))
         _fill_students(wb.create_sheet("Students"))
+        _fill_computers(wb.create_sheet("Computers"))
     elif kind == "faculty":
         default_ws.title = "Faculty"
         _fill_faculty(default_ws)
     elif kind == "students":
         default_ws.title = "Students"
         _fill_students(default_ws)
+    elif kind == "computers":
+        default_ws.title = "Computers"
+        _fill_computers(default_ws)
     else:  # pragma: no cover - guarded by route
         raise HTTPException(status_code=400, detail=f"Unknown sheet template: {kind}")
     buffer = io.BytesIO()
@@ -130,6 +143,10 @@ def students_template() -> bytes:
 
 def combined_template() -> bytes:
     return _workbook_bytes("combined")
+
+
+def computers_template() -> bytes:
+    return _workbook_bytes("computers")
 
 
 def _read_sheet_rows(ws) -> tuple[list[str], list[dict]]:
@@ -293,14 +310,68 @@ def import_student_rows(db: Session, rows: list[dict], *, actor_id: str, deactiv
     }
 
 
+def _read_csv_rows(content: bytes) -> tuple[list[str], list[dict]]:
+    import csv as _csv
+
+    text = content.decode("utf-8-sig")
+    reader = _csv.DictReader(io.StringIO(text))
+    if reader.fieldnames is None:
+        raise HTTPException(status_code=400, detail="CSV file has no header row")
+    headers = [_normalize_header(h) for h in reader.fieldnames]
+    rows = []
+    for raw in reader:
+        values = {_normalize_header(k): (v or "").strip() for k, v in raw.items() if k is not None}
+        if any(values.values()):
+            rows.append(values)
+    return headers, rows
+
+
+def parse_computer_rows(content: bytes, filename: str) -> list[dict]:
+    name = (filename or "").lower()
+    if name.endswith(".csv"):
+        _headers, rows = _read_csv_rows(content)
+        return rows
+    if name.endswith((".xlsx", ".xls")):
+        try:
+            wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Could not read this Excel file: {exc}") from exc
+        for ws in wb.worksheets:
+            if _normalize_header(ws.title) == "computers":
+                _headers, rows = _read_sheet_rows(ws)
+                wb.close()
+                return rows
+        # Single-sheet workbook: use the active sheet.
+        _headers, rows = _read_sheet_rows(wb.active)
+        wb.close()
+        return rows
+    raise HTTPException(status_code=400, detail="Please upload an .xlsx or .csv computers sheet")
+
+
+async def upload_computers(db: Session, file: UploadFile, *, actor_id: str) -> dict:
+    from app.services import computer_service
+
+    content = file.file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded sheet is empty")
+    rows = parse_computer_rows(content, file.filename or "")
+    return computer_service.import_computer_rows(db, rows, actor_id=actor_id)
+
+
 async def upload_workbook(db: Session, file: UploadFile, *, actor_id: str, deactivate_missing: bool) -> dict:
     content = file.file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded sheet is empty")
     name = (file.filename or "").lower()
-    summary: dict = {"faculty": None, "students": None}
+    summary: dict = {"faculty": None, "students": None, "computers": None}
 
     if name.endswith(".csv"):
+        headers, csv_rows = _read_csv_rows(content)
+        if "mac_address" in headers or ("name" in headers and "ip_address" in headers):
+            from app.services import computer_service
+
+            summary["computers"] = computer_service.import_computer_rows(db, csv_rows, actor_id=actor_id)
+            return summary
         rows = student_service._read_csv(content)  # noqa: SLF001
         summary["students"] = import_student_rows(db, rows, actor_id=actor_id, deactivate_missing=deactivate_missing)
         return summary
@@ -318,7 +389,12 @@ async def upload_workbook(db: Session, file: UploadFile, *, actor_id: str, deact
             continue
         headers, rows = _read_sheet_rows(ws)
         header_set = set(headers)
-        if FACULTY_HEADERS[0] in header_set and "full_name" in header_set and len(header_set & set(FACULTY_HEADERS)) >= 3 and "register_no" not in header_set:
+        if "mac_address" in header_set or ("name" in header_set and "ip_address" in header_set):
+            from app.services import computer_service
+
+            summary["computers"] = computer_service.import_computer_rows(db, rows, actor_id=actor_id)
+            processed = True
+        elif FACULTY_HEADERS[0] in header_set and "full_name" in header_set and len(header_set & set(FACULTY_HEADERS)) >= 3 and "register_no" not in header_set:
             summary["faculty"] = import_faculty_rows(db, rows, actor_id=actor_id, deactivate_missing=deactivate_missing)
             processed = True
         elif "register_no" in header_set:

@@ -9,7 +9,7 @@ import { StatusBadge } from '../components/StatusBadge'
 
 type WsEvent = { type?: string; [key: string]: unknown }
 
-const emptyForm = { name: '', hostname: '', ip_address: '', lab_id: '', status: 'available', specs: '' }
+const emptyForm = { name: '', hostname: '', ip_address: '', mac_address: '', lab_id: '', status: 'available', specs: '' }
 
 export function ComputerManagementPage() {
   const [computers, setComputers] = useState<Computer[]>([])
@@ -149,7 +149,8 @@ export function ComputerManagementPage() {
         <form className="grid grid-cols-1 md:grid-cols-3 gap-3" onSubmit={createComputer}>
           <label className="text-sm"><span className="text-slate-700">Name *</span><input required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label className="text-sm"><span className="text-slate-700">Hostname</span><input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={form.hostname} onChange={(e) => setForm({ ...form, hostname: e.target.value })} /></label>
-          <label className="text-sm"><span className="text-slate-700">IP Address</span><input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={form.ip_address} onChange={(e) => setForm({ ...form, ip_address: e.target.value })} /></label>
+          <label className="text-sm"><span className="text-slate-700">IP Address</span><input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={form.ip_address} onChange={(e) => setForm({ ...form, ip_address: e.target.value })} placeholder="192.168.1.21" /></label>
+          <label className="text-sm"><span className="text-slate-700">MAC Address (optional)</span><input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={form.mac_address} onChange={(e) => setForm({ ...form, mac_address: e.target.value })} placeholder="AA:BB:CC:DD:EE:FF" /></label>
           <label className="text-sm"><span className="text-slate-700">Lab ID (blank = local lab)</span><input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={form.lab_id} onChange={(e) => setForm({ ...form, lab_id: e.target.value })} /></label>
           <label className="text-sm"><span className="text-slate-700">Status</span>
             <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 bg-white" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
@@ -174,6 +175,7 @@ export function ComputerManagementPage() {
               { key: 'name', header: 'Name' },
               { key: 'hostname', header: 'Hostname' },
               { key: 'ip_address', header: 'IP' },
+              { key: 'mac_address', header: 'MAC', render: (r) => String(r.mac_address ?? '—') },
               { key: 'lab_id', header: 'Lab' },
               { key: 'status', header: 'Status', render: (r) => <StatusBadge value={r.status} /> },
               { key: 'actions', header: 'Set Status', render: (r) => (
