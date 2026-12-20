@@ -68,8 +68,16 @@ canvas = Image.new("RGBA", (size, size), (255, 255, 255, 0))
 canvas.paste(im, ((size - im.width) // 2, (size - im.height) // 2))
 canvas.save(sys.argv[2], format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 '@ | Set-Content -Path $IconScriptPath -Encoding UTF8
-& $Python $IconScriptPath $LogoPath $IconPath
-if ($LASTEXITCODE -ne 0) { throw 'Staff icon generation failed' }
+$PrevEAP = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+& $Python $IconScriptPath $LogoPath $IconPath 2> "$WorkDir\icon-error.txt"
+$IconExit = $LASTEXITCODE
+$ErrorActionPreference = $PrevEAP
+if ($IconExit -ne 0) {
+    $errText = ""
+    if (Test-Path "$WorkDir\icon-error.txt") { $errText = (Get-Content "$WorkDir\icon-error.txt" -Raw) }
+    throw "Staff icon generation failed (logo=$LogoPath, icon=$IconPath): $errText"
+}
 
 $ExePath = Join-Path $OutputDir 'KARE-ULM-Staff-Portal.exe'
 $PrevEAP = $ErrorActionPreference
