@@ -1,0 +1,7 @@
+# Windows checkout line endings: batch/PowerShell/Inno scripts must be CRLF,
+# shell scripts must be LF, regardless of the OS doing the checkout.
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.iss text eol=crlf
+*.sh text eol=lf
