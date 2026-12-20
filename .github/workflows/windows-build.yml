@@ -145,6 +145,10 @@ jobs:
       - name: Build staff portal exe (IExpress)
         shell: powershell
         run: |
+          # The tiny unsigned csc launcher can be quarantined by Defender
+          # on the runner; exclude the workspace/temp from real-time scans.
+          try { Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE -ErrorAction Stop } catch { Write-Host "::warning::Defender exclusion failed: $($_.Exception.Message)" }
+          try { Add-MpPreference -ExclusionPath $env:RUNNER_TEMP -ErrorAction Stop } catch {}
           $log = Join-Path $env:RUNNER_TEMP 'staff-build.log'
           & .\deployment\windows\staff\build-staff-portal.ps1 *>&1 | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
@@ -156,6 +160,8 @@ jobs:
           if (Test-Path $builtExe) {
             Copy-Item $builtExe (Join-Path $env:RUNNER_TEMP 'KARE-ULM-Staff-Portal.exe') -Force
           }
+          $listing = (Get-ChildItem (Join-Path $env:GITHUB_WORKSPACE 'deployment\windows\output') | ForEach-Object { "$($_.Name) $($_.Length)" }) -join '; '
+          Write-Host "::warning title=Staff build output dir::$listing"
           Get-ChildItem (Join-Path $env:GITHUB_WORKSPACE 'deployment\windows\output') | ForEach-Object { Write-Host "output: $($_.Name) $($_.Length) bytes" }
           exit $code
 

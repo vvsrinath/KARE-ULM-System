@@ -58,6 +58,8 @@ jobs:
       - name: 3. Build Staff & Admin Web Portal Launcher EXE
         shell: pwsh
         run: |
+          try { Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE -ErrorAction Stop } catch { Write-Host "::warning::Defender exclusion failed: $($_.Exception.Message)" }
+          try { Add-MpPreference -ExclusionPath $env:RUNNER_TEMP -ErrorAction Stop } catch {}
           # Tiny zero-dependency launcher (in-box csc.exe build):
           # first run asks/saves the Main Faculty Server address,
           # health-checks it, then opens the portal via Edge/Chrome --app=.
