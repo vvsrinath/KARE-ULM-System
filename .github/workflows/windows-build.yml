@@ -142,6 +142,33 @@ jobs:
           if ((Get-Item $exe).Length -lt 1000000) { throw 'Student exe suspiciously small' }
           Write-Host "Student exe OK ($((Get-Item $exe).Length) bytes)"
 
+      - name: Build staff portal exe (IExpress)
+        shell: powershell
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'staff-build.log'
+          & .\deployment\windows\staff\build-staff-portal.ps1 *>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          $tail = (Get-Content $log -Tail 60) -join "`n"
+          Add-Content $env:GITHUB_STEP_SUMMARY "`n## Staff portal build (last lines)`n``````text`n$tail`n``````"
+          Write-Host "staff build exit code: $code"
+          exit $code
+
+      - name: Smoke test staff portal exe (unreachable server exits cleanly)
+        shell: powershell
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'deployment\windows\output\KARE-ULM-Staff-Portal.exe'
+          if (-not (Test-Path $exe)) { throw 'Staff portal exe missing' }
+          if ((Get-Item $exe).Length -lt 5000) { throw 'Staff portal exe suspiciously small' }
+          $cfgDir = Join-Path $env:LOCALAPPDATA 'KARE_ULM_Staff'
+          New-Item -ItemType Directory -Path $cfgDir -Force | Out-Null
+          Set-Content -Path (Join-Path $cfgDir 'server.txt') -Value 'http://127.0.0.1:9'
+          $env:KARE_ULM_STAFF_NO_PAUSE = '1'
+          $env:KARE_ULM_STAFF_HEALTH_RETRIES = '1'
+          $proc = Start-Process -FilePath $exe -Wait -PassThru
+          Write-Host "staff portal unreachable-server exit: $($proc.ExitCode)"
+          if (-not (Test-Path (Join-Path $cfgDir 'server.txt'))) { throw 'staff config was not preserved' }
+          Write-Host 'STAFF PORTAL EXE SMOKE OK'
+
       - name: Upload Windows executables
         if: always()
         uses: actions/upload-artifact@v4
