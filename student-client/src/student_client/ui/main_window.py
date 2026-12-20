@@ -31,11 +31,18 @@ from student_client import __version__
 from student_client.api_client import ApiError, ClientApi
 from student_client.branding import (
     COPYRIGHT_YEAR,
+    CREATOR,
+    DEVELOPER,
+    EMAIL,
+    FOOTER_NAME,
     FORMER_INSTITUTION_NAME,
     FULL_NAME,
     INSTITUTION_NAME,
+    KLU_EMAIL,
+    LINKEDIN_URL,
     LOGO_PATH,
     OWNER,
+    PORTFOLIO_URL,
     SHORT_NAME,
     SYSTEM_NAME,
     window_title,
@@ -59,10 +66,21 @@ def build_about_html() -> str:
     <p>{FULL_NAME}</p>
     <p>Offline, LAN-only laboratory client. It connects only to your Main Faculty PC
     on the lab network — no internet or cloud service is used.</p>
+    <p>This app is used during your lab practicals and examinations: sign in with your
+    registration number, see your allocated PC and seat, and mark your attendance.
+    Faculty control the sessions and exams from the Main Faculty PC; this app simply
+    connects to it and shows what faculty have set for you.</p>
     <hr>
     <p><b>Copyright \u00a9 {COPYRIGHT_YEAR} {OWNER}. All rights reserved.</b></p>
     <p>KARE ULM software, source code, interface design and documentation are owned
     exclusively by {OWNER}.</p>
+    <p>Developed by <b>{DEVELOPER}</b><br>Created by <b>{CREATOR}</b></p>
+    <p>
+      <a href="mailto:{EMAIL}">{EMAIL}</a><br>
+      <a href="mailto:{KLU_EMAIL}">{KLU_EMAIL}</a><br>
+      <a href="{LINKEDIN_URL}">LinkedIn</a><br>
+      <a href="{PORTFOLIO_URL}">Portfolio</a>
+    </p>
     """
 
 
@@ -115,8 +133,11 @@ def build_contact_html() -> str:
     <p><b>{OWNER}</b></p>
     <p>KARE ULM product support: updates, maintenance, semester renewal and
     licence questions for your laboratory.</p>
-    <p>Please use the support email or phone number supplied with your laboratory
-    installation. No contact details are embedded in the software itself.</p>
+    <p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a><br>
+    University email: <a href="mailto:{KLU_EMAIL}">{KLU_EMAIL}</a><br>
+    LinkedIn: <a href="{LINKEDIN_URL}">{LINKEDIN_URL}</a><br>
+    Portfolio: <a href="{PORTFOLIO_URL}">{PORTFOLIO_URL}</a></p>
+    <p>Developed and created by {DEVELOPER}.</p>
     <p>For day-to-day lab help (sign-in, attendance, PC faults), please ask your
     lab faculty first — they can see this PC's connection status on the dashboard.</p>
     """
@@ -275,6 +296,15 @@ class MainWindow(QMainWindow):
         note.setWordWrap(True)
         note.setStyleSheet("color:#92400e; background:#fffbeb; border:1px solid #fde68a; padding:8px;")
         root.addWidget(note)
+
+        credit_label = QLabel(
+            f'Created and Developed by {FOOTER_NAME} | '
+            f'<a href="mailto:{KLU_EMAIL}" style="color:#475569;">{KLU_EMAIL}</a>'
+        )
+        credit_label.setOpenExternalLinks(True)
+        credit_label.setWordWrap(True)
+        credit_label.setStyleSheet("color:#475569;")
+        root.addWidget(credit_label)
 
         version_label = QLabel(f"{SHORT_NAME} {__version__} | {FULL_NAME}")
         version_label.setWordWrap(True)

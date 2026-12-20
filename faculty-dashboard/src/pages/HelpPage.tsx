@@ -62,9 +62,14 @@ export function HelpPage() {
         <div className="mt-3 space-y-1 text-sm text-slate-600">
           <p className="font-medium text-slate-900">{BRAND.owner}</p>
           <p>KARE ULM product support, updates, maintenance and licence renewal.</p>
+          <p className="mt-1 space-x-3">
+            <a className="text-brand-800 underline" href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
+            <a className="text-brand-800 underline" href={`mailto:${BRAND.kluEmail}`}>{BRAND.kluEmail}</a>
+            <a className="text-brand-800 underline" href={BRAND.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
+            <a className="text-brand-800 underline" href={BRAND.portfolio} target="_blank" rel="noreferrer">Portfolio</a>
+          </p>
           <p className="text-xs text-slate-500">
-            Use the support email or phone number supplied with your laboratory installation. No contact
-            details are embedded in the software.
+            Developed and created by {BRAND.developer}. For day-to-day lab help, ask your lab faculty first.
           </p>
         </div>
       </section>

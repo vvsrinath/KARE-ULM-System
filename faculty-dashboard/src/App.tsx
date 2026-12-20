@@ -277,7 +277,12 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
             <img src="/kare-logo.png" alt="KARE logo" className="h-7 w-auto object-contain" />
             <span>{BRAND.shortName} · {BRAND.institution}</span>
           </div>
-          <span>Works offline on the lab network</span>
+          <span className="text-right">
+            Created and Developed by {BRAND.footerName} ·{' '}
+            <a className="underline" href={`mailto:${BRAND.kluEmail}`}>{BRAND.kluEmail}</a>
+            <br />
+            Works offline on the lab network
+          </span>
         </footer>
       </div>
 

@@ -2,6 +2,8 @@
 
 **Official software name:** Kalasalingam Academy of Research and Education (KARE), formerly Kalasalingam University (KLU) - University Lab Monitoring and Management System (ULM).
 
+Developed and created by **Srinath Vatchavari Venkateshan** (© 2026, all rights reserved) · [vvsrinath0@gmail.com](mailto:vvsrinath0@gmail.com) · [LinkedIn](https://www.linkedin.com/in/srinath-v-a26b372b7/) · [Portfolio](https://srinathvatchavarivenkateshan.netlify.app/)
+
 Short name used in the interface: **KARE ULM**. The KARE logo is used in the faculty dashboard (sidebar, header, login page, dashboard, footer, browser title/favicon), the backend branding responses, the installable PySide6 student client, and the Windows installer/build assets.
 
 KARE ULM is an **offline, LAN-only** university computer laboratory management system.

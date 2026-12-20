@@ -55,7 +55,13 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
 
         <div className="mt-5 space-y-2 border-t border-slate-200 pt-4 text-sm text-slate-600">
           <p>{BRAND.fullName}</p>
-          <p>Offline, LAN-only laboratory management and monitoring software.</p>
+          <p>
+            KARE ULM runs each laboratory from its faculty PC: practical sessions, PC allocation,
+            attendance, examinations, maintenance and live computer monitoring are managed here and
+            appear on student PCs over the lab network. It works fully offline on the local network —
+            each semester build runs for six months, after which the finished semester is archived
+            on this PC and the new semester software takes over.
+          </p>
         </div>
 
         <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
@@ -65,6 +71,17 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
           <p className="mt-2">
             KARE ULM software, source code, interface design and documentation are owned exclusively by{' '}
             {BRAND.owner}.
+          </p>
+          <p className="mt-3">
+            Developed by <span className="font-medium text-slate-900">{BRAND.developer}</span>
+            <br />
+            Created by <span className="font-medium text-slate-900">{BRAND.creator}</span>
+          </p>
+          <p className="mt-3 space-x-3">
+            <a className="text-brand-800 underline" href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
+            <a className="text-brand-800 underline" href={`mailto:${BRAND.kluEmail}`}>{BRAND.kluEmail}</a>
+            <a className="text-brand-800 underline" href={BRAND.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
+            <a className="text-brand-800 underline" href={BRAND.portfolio} target="_blank" rel="noreferrer">Portfolio</a>
           </p>
         </div>
 

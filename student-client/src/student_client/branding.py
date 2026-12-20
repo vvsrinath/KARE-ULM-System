@@ -6,6 +6,13 @@ SYSTEM_NAME = "University Lab Monitoring and Management System (ULM)"
 SHORT_NAME = "KARE ULM"
 FULL_NAME = f"{INSTITUTION_NAME}, {FORMER_INSTITUTION_NAME} - {SYSTEM_NAME}"
 OWNER = "Srinath Vatchavari Venkateshan"
+DEVELOPER = OWNER
+CREATOR = OWNER
+EMAIL = "vvsrinath0@gmail.com"
+KLU_EMAIL = "9926009061@klu.ac.in"
+FOOTER_NAME = "Srinath V V"
+LINKEDIN_URL = "https://www.linkedin.com/in/srinath-v-a26b372b7/"
+PORTFOLIO_URL = "https://srinathvatchavarivenkateshan.netlify.app/"
 COPYRIGHT_YEAR = 2026
 LOGO_PATH = Path(__file__).resolve().parent / "ui" / "assets" / "kare-logo.png"
 
