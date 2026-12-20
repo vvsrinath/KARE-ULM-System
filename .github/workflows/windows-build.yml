@@ -155,6 +155,8 @@ jobs:
           $tail = (Get-Content $log -Tail 60) -join "`n"
           Add-Content $env:GITHUB_STEP_SUMMARY "`n## Staff portal build (last lines)`n``````text`n$tail`n``````"
           Write-Host "staff build exit code: $code"
+          $diagTail = (Get-Content $log -Tail 25) -join '%0A'
+          Write-Host "::error title=Staff build log tail::$diagTail"
           $builtExe = Join-Path $env:GITHUB_WORKSPACE 'deployment\windows\output\KARE-ULM-Staff-Portal.exe'
           Add-Content $env:GITHUB_STEP_SUMMARY "`nbuild-step exe exists: $(Test-Path $builtExe)"
           if (Test-Path $builtExe) {
