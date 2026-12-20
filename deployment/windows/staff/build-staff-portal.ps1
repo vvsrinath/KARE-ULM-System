@@ -21,7 +21,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $ScriptDir = $PSScriptRoot
-$RepoRoot = (Resolve-Path (Join-Path $ScriptDir '..\..')).Path
+$RepoRoot = (Resolve-Path (Join-Path $ScriptDir '..\..\..')).Path
 if (-not $OutputDir) {
     $OutputDir = Join-Path $RepoRoot 'deployment\windows\output'
 }
