@@ -150,8 +150,14 @@ jobs:
           try { Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE -ErrorAction Stop } catch { Write-Host "::warning::Defender exclusion failed: $($_.Exception.Message)" }
           try { Add-MpPreference -ExclusionPath $env:RUNNER_TEMP -ErrorAction Stop } catch {}
           $log = Join-Path $env:RUNNER_TEMP 'staff-build.log'
-          & .\deployment\windows\staff\build-staff-portal.ps1 *>&1 | Tee-Object -FilePath $log
-          $code = $LASTEXITCODE
+          $code = 1
+          try {
+            & .\deployment\windows\staff\build-staff-portal.ps1 *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+          } catch {
+            Write-Host "::error title=Staff build exception::$($_.Exception.Message -replace "`r`n", '%0A')"
+            $code = 1
+          }
           $tail = (Get-Content $log -Tail 60) -join "`n"
           Add-Content $env:GITHUB_STEP_SUMMARY "`n## Staff portal build (last lines)`n``````text`n$tail`n``````"
           Write-Host "staff build exit code: $code"

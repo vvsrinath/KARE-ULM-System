@@ -38,8 +38,13 @@ if (-not (Test-Path $Python)) {
     python -m venv $VenvDir
 }
 
+$PrevEAP = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 & $Python -m pip install --upgrade pip
+if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed with exit code $LASTEXITCODE" }
 & $Python -m pip install pyinstaller Pillow
+if ($LASTEXITCODE -ne 0) { throw "pip install pyinstaller/Pillow failed with exit code $LASTEXITCODE" }
+$ErrorActionPreference = $PrevEAP
 
 $WorkDir = Join-Path $OutputDir '.staff-build'
 if (-not (Test-Path $WorkDir)) { New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null }
