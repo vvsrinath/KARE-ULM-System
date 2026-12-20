@@ -9,10 +9,11 @@ against the Main PC's backend/SQLite over the LAN.
 
 ## Files
 
-- `staff-portal.bat` — the launcher itself (works standalone too:
-  right-click → Send to Desktop shortcut).
-- `build-staff-portal.ps1` — packages the bat into
-  `KARE-ULM-Staff-Portal.exe` with Windows IExpress.
+- `StaffPortalLauncher.cs` — the tiny launcher source (built to
+  `KARE-ULM-Staff-Portal.exe` by `build-staff-portal.ps1` using the
+  in-box Windows `csc.exe`; no dependencies on staff PCs).
+- `staff-portal.bat` — the same launcher as a plain batch file
+  (works standalone; can also be packed with IExpress manually).
 
 ## Build the exe (on any Windows PC, or via GitHub Actions)
 
