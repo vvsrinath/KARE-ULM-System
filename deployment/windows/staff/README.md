@@ -33,7 +33,9 @@ executables artifact.
 Manual IExpress alternative: run `iexpress`, choose *Create new Self
 Extraction Directive file → Extract files and run an installation
 command*, add `staff-portal.bat`, set the install program to
-`cmd /c staff-portal.bat`, and finish.
+`cmd /c staff-portal.bat`, and finish. The C# build above is the
+supported automated path (IExpress `.sed` generation proved brittle
+in CI).
 
 ## First launch behaviour
 
