@@ -156,10 +156,9 @@ jobs:
       - name: Smoke test staff portal exe (unreachable server exits cleanly)
         shell: powershell
         run: |
-          $diag = @()
+          $global:StaffDiag = @()
           function Add-Diag([string]$line) {
-            $script:diag += $line
-            Add-Content $env:GITHUB_STEP_SUMMARY $line
+            $global:StaffDiag += $line
             Write-Host $line
           }
           try {
@@ -196,7 +195,8 @@ jobs:
             if (-not (Test-Path $cfgPath)) { throw 'staff config was not preserved' }
             Add-Diag 'STAFF PORTAL EXE SMOKE OK'
           } catch {
-            Add-Diag "SMOKE FAILURE: $($_.Exception.Message)"
+            $msg = "SMOKE FAILURE: $($_.Exception.GetType().FullName): $($_.Exception.Message) :: DIAG: $($global:StaffDiag -join ' | ')"
+            Write-Host "::error title=Staff portal smoke failed::$($msg -replace "`r`n", '%0A')"
             exit 1
           }
           exit 0
