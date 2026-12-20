@@ -9,9 +9,10 @@ against the Main PC's backend/SQLite over the LAN.
 
 ## Files
 
-- `StaffPortalLauncher.cs` — the tiny launcher source (built to
-  `KARE-ULM-Staff-Portal.exe` by `build-staff-portal.ps1` using the
-  in-box Windows `csc.exe`; no dependencies on staff PCs).
+- `staff_portal_launcher.py` — the tiny launcher source (Tkinter
+  dialog prompt, built to `KARE-ULM-Staff-Portal.exe` by
+  `build-staff-portal.ps1` with PyInstaller; no Python needed on
+  staff PCs). It also honours the legacy `server.txt` name.
 - `staff-portal.bat` — the same launcher as a plain batch file
   (works standalone; can also be packed with IExpress manually).
 
@@ -33,9 +34,8 @@ executables artifact.
 Manual IExpress alternative: run `iexpress`, choose *Create new Self
 Extraction Directive file → Extract files and run an installation
 command*, add `staff-portal.bat`, set the install program to
-`cmd /c staff-portal.bat`, and finish. The C# build above is the
-supported automated path (IExpress `.sed` generation proved brittle
-in CI).
+`cmd /c staff-portal.bat`, and finish. The PyInstaller build above
+is the supported automated path.
 
 ## First launch behaviour
 

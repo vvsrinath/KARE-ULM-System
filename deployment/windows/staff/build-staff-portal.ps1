@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-  Builds KARE-ULM-Staff-Portal.exe from StaffPortalLauncher.cs using
-  the Windows in-box C# compiler (csc.exe, part of .NET Framework -
-  present on every Windows 10/11 PC). No Python/Node needed on staff
-  PCs. staff-portal.bat is the same launcher as a plain batch file
-  for manual/IExpress use.
+  Builds KARE-ULM-Staff-Portal.exe from staff_portal_launcher.py with
+  PyInstaller (the same proven flow as the faculty/student exes).
+  The launcher remembers the Main Faculty Server address, checks it
+  is reachable, and opens the portal in Edge/Chrome --app= mode.
+  staff-portal.bat remains as a manual alternative.
 
 .EXAMPLE
   # Prompted first-run version (staff type the faculty PC on first launch)
@@ -31,30 +31,58 @@ if ($ServerHost -and $ServerHost -notmatch '^[A-Za-z0-9.-]+$') {
     throw "-ServerHost must be a bare host name or IP (letters, digits, dot, hyphen)."
 }
 
-$cscCandidates = @(
-    (Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'),
-    (Join-Path $env:SystemRoot 'Microsoft.NET\Framework\v4.0.30319\csc.exe')
-)
-$csc = $cscCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $csc) {
-    throw "csc.exe not found (expected the in-box .NET Framework compiler). Alternatively use staff-portal.bat directly, or package it with IExpress (see README.md)."
+$VenvDir = Join-Path $ScriptDir '.venv'
+$Python = Join-Path $VenvDir 'Scripts\python.exe'
+if (-not (Test-Path $Python)) {
+    Write-Host 'Creating virtual environment...'
+    python -m venv $VenvDir
 }
+
+& $Python -m pip install --upgrade pip
+& $Python -m pip install pyinstaller Pillow
 
 $WorkDir = Join-Path $OutputDir '.staff-build'
 if (-not (Test-Path $WorkDir)) { New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null }
 
-$SourcePath = Join-Path $WorkDir 'StaffPortalLauncher.cs'
-$source = Get-Content (Join-Path $ScriptDir 'StaffPortalLauncher.cs') -Raw
+# Prepare the launcher source (bake in the default host for pre-configured builds).
+$SourcePath = Join-Path $WorkDir 'staff_portal_launcher.py'
+$source = Get-Content (Join-Path $ScriptDir 'staff_portal_launcher.py') -Raw
 $source = $source.Replace('__DEFAULT_SERVER_HOST__', $ServerHost)
 Set-Content -Path $SourcePath -Value $source -Encoding UTF8
+
+# Generate a Windows .ico from the KARE logo (PyInstaller needs .ico).
+$LogoPath = Join-Path $RepoRoot 'faculty-dashboard\public\kare-logo.png'
+$IconPath = Join-Path $WorkDir 'kare-logo.ico'
+$IconScriptPath = Join-Path $WorkDir 'make_icon.py'
+@'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGBA")
+size = max(im.size)
+canvas = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+canvas.paste(im, ((size - im.width) // 2, (size - im.height) // 2))
+canvas.save(sys.argv[2], format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+'@ | Set-Content -Path $IconScriptPath -Encoding UTF8
+& $Python $IconScriptPath $LogoPath $IconPath
+if ($LASTEXITCODE -ne 0) { throw 'Staff icon generation failed' }
 
 $ExePath = Join-Path $OutputDir 'KARE-ULM-Staff-Portal.exe'
 $PrevEAP = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
-& $csc /nologo /out:$ExePath $SourcePath
-$CscExit = $LASTEXITCODE
+& $Python -m PyInstaller `
+    --noconfirm `
+    --clean `
+    --onefile `
+    --noconsole `
+    --name 'KARE-ULM-Staff-Portal' `
+    --icon "$IconPath" `
+    --distpath "$OutputDir" `
+    --workpath "$WorkDir\pyinstaller-work" `
+    --specpath "$WorkDir" `
+    "$SourcePath"
+$PyInstallerExit = $LASTEXITCODE
 $ErrorActionPreference = $PrevEAP
-if ($CscExit -ne 0) { throw "csc.exe failed with exit code $CscExit" }
+if ($PyInstallerExit -ne 0) { throw "PyInstaller failed with exit code $PyInstallerExit" }
 if (-not (Test-Path $ExePath)) { throw "Launcher exe was not produced at $ExePath" }
 
 if ($ServerHost) {

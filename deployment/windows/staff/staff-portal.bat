@@ -3,7 +3,7 @@ setlocal EnableExtensions
 title KARE ULM Staff Portal
 
 set "CFG_DIR=%LOCALAPPDATA%\KARE_ULM_Staff"
-set "CFG_FILE=%CFG_DIR%\server.txt"
+set "CFG_FILE=%CFG_DIR%\server_url.txt"
 set "DEFAULT_SERVER_HOST="
 if not defined KARE_ULM_STAFF_HEALTH_RETRIES set "KARE_ULM_STAFF_HEALTH_RETRIES=6"
 
